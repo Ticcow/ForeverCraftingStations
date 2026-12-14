@@ -1,0 +1,4 @@
+Libs/
+.lua/
+.luarocks/
+.install/

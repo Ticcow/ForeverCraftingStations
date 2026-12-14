@@ -1,0 +1,41 @@
+name: Release
+
+# Push an annotated tag (git tag -a v0.1.0 -m v0.1.0) to publish.
+# Tags containing "alpha" or "beta" upload to those CurseForge channels.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)release"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+      GH_API_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # full history for the generated changelog
+          ref: ${{ inputs.tag || github.ref }}
+
+      # The packager skips the CurseForge upload silently when either is missing.
+      - name: Check CurseForge settings
+        run: |
+          if [ -z "$CF_API_TOKEN" ]; then
+            echo "::error::Add the CF_API_TOKEN repository secret (CurseForge API token)."
+            exit 1
+          fi
+          if ! grep -qE '^## X-Curse-Project-ID: *[0-9]+' ForeverCraftingStations.toc; then
+            echo "::error::Add '## X-Curse-Project-ID: <id>' to ForeverCraftingStations.toc."
+            exit 1
+          fi
+
+      - uses: BigWigsMods/packager@v2

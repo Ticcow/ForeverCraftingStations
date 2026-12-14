@@ -1,7 +1,7 @@
 -- luacheck configuration. WoW API names are listed here as each module starts using them.
 std = "lua51"
 max_line_length = 120
-exclude_files = { "Libs/", ".release/" }
+exclude_files = { "Libs/", ".release/", ".lua/", ".luarocks/", ".install/" }
 ignore = {
 	"212/self", -- unused self in methods
 }

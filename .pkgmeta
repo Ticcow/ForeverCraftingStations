@@ -10,6 +10,7 @@ externals:
     tag: 2.18-release
 
 ignore:
+  - .busted
   - tests
   - scripts
   - docs
