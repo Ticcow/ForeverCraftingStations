@@ -1,0 +1,18 @@
+package-as: ForeverCraftingStations
+
+externals:
+  Libs/LibStub:
+    url: https://repos.wowace.com/wow/libstub/tags/1.0
+  Libs/CallbackHandler-1.0:
+    url: https://repos.wowace.com/wow/callbackhandler/trunk/CallbackHandler-1.0
+  Libs/HereBeDragons:
+    url: https://github.com/Nevcairiel/HereBeDragons.git
+    tag: 2.18-release
+
+ignore:
+  - tests
+  - scripts
+  - docs
+  - README.md
+  - .luacheckrc
+  - .stylua.toml

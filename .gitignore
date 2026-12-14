@@ -1,0 +1,4 @@
+# Libraries are fetched by scripts/fetch-libs.ps1 (dev) or the packager (.pkgmeta externals).
+Libs/
+.release/
+*.zip

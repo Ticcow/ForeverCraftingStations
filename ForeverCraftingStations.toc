@@ -1,0 +1,36 @@
+## Interface: 16001
+## Title: Forever Crafting Stations
+## Notes: Share and find camp crafting stations (Tanning Rack, Spinning Wheel, Loom...) and join the owner's group in one click.
+## Author: Ticcow
+## Version: @project-version@
+## X-License: MIT
+## SavedVariables: ForeverCraftingStationsDB
+## SavedVariablesPerCharacter: ForeverCraftingStationsCharDB
+## AddonCompartmentFunc: ForeverCraftingStations_OnAddonCompartmentClick
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\HereBeDragons\HereBeDragons-2.0.lua
+Libs\HereBeDragons\HereBeDragons-Pins-2.0.lua
+
+Core.lua
+
+# Pure modules (no WoW API at load time; unit tested with busted)
+Util.lua
+Data.lua
+Protocol.lua
+Registry.lua
+PlacementDetector.lua
+InviteMachine.lua
+
+# WoW-facing modules
+#@debug@
+Debug.lua
+#@end-debug@
+Comm.lua
+Detect.lua
+MapPins.lua
+Toast.lua
+Board.lua
+Invite.lua
+Settings.lua
