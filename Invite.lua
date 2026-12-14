@@ -143,6 +143,7 @@ local function scheduleExpiry(entry)
 		if joinedEntry ~= entry or not IsInGroup() then
 			return
 		end
+		ns.MapPins.ClearWaypoint(entry)
 		ns.Toast:Show({
 			title = "Station expired",
 			text = ("%s's %s has expired. Leave the group?"):format(entry.owner, stationName(entry)),
@@ -212,10 +213,15 @@ ns:RegisterEvent("PARTY_INVITE_REQUEST", function(name, ...)
 			.. " (the game allows about one layer change every 5 minutes)."
 	)
 	scheduleExpiry(entry)
+	-- Guide the player to the station with the map waypoint and arrow.
+	ns.MapPins.SetWaypoint(entry)
 end)
 
 -- Leaving the group ends the joined station; drop its expiry reminder.
 ns:RegisterEvent("GROUP_LEFT", function()
+	if joinedEntry then
+		ns.MapPins.ClearWaypoint(joinedEntry)
+	end
 	joinedEntry = nil
 	if expiryTimer then
 		expiryTimer:Cancel()

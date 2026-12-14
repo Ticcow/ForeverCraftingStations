@@ -9,7 +9,7 @@ ns.WorldMapPins = WorldMapPins
 local TEMPLATE = "ForeverCraftingStationsPinTemplate"
 local PIN_SIZE = 16
 local WAYPOINT_SIZE = 22 -- frames the game's own waypoint marker at the same spot
--- Pins closer than this many canvas units overlap and are grouped, on any map.
+-- Pins closer than this many canvas units would overlap, so they are grouped.
 local OVERLAP = 22
 
 local provider -- registered with WorldMapFrame on FCS_READY
@@ -78,16 +78,6 @@ local function positionOn(HBD, entry, uiMapID)
 	return HBD:GetZoneCoordinatesFromWorldInstance(wx, wy, instance, uiMapID)
 end
 
--- Grouping distance in canvas units: no overlapping pins, and on zone maps
--- nothing closer than the minimap's 500 yards either.
-local function groupRadius(HBD, uiMapID, width)
-	local yardsWide = HBD:GetZoneSize(uiMapID)
-	if yardsWide and yardsWide > 0 then
-		return math.max(OVERLAP, ns.MapPins.CLUSTER_RADIUS * width / yardsWide)
-	end
-	return OVERLAP
-end
-
 local function draw(map)
 	local uiMapID = map:GetMapID()
 	local HBD = LibStub("HereBeDragons-2.0", true)
@@ -112,7 +102,7 @@ local function draw(map)
 	end
 
 	local singles, groups = 0, 0
-	for _, group in ipairs(ns.Util.Cluster(points, groupRadius(HBD, uiMapID, width))) do
+	for _, group in ipairs(ns.Util.Cluster(points, OVERLAP)) do
 		if #group == 1 then
 			local item = group[1].item
 			singles = singles + 1

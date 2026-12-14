@@ -6,8 +6,7 @@ ns.MapPins = MapPins
 
 local MINIMAP_PIN_SIZE = 20 -- about the size of the player arrow
 -- Pins whose stations lie within this many yards of each other share one pin.
-local CLUSTER_RADIUS = 500
-MapPins.CLUSTER_RADIUS = CLUSTER_RADIUS
+local CLUSTER_RADIUS = 10
 MapPins.TOGGLE_ICON = "Interface\\Icons\\Trade_BlackSmithing" -- the addon's anvil, also on the minimap button
 local FALLBACK_ICON = "Interface\\Icons\\Trade_Engineering"
 
@@ -444,6 +443,18 @@ function MapPins.SetWaypoint(entry)
 		ns:Print(("Waypoint set to %s (%s) at %.1f, %.1f."):format(label, tostring(entry.owner), x * 100, y * 100))
 	else
 		ns:Print(("%s (%s): /way #%d %.1f %.1f"):format(label, tostring(entry.owner), mapID, x * 100, y * 100))
+	end
+	MapPins:Refresh()
+end
+
+-- Remove the game waypoint and arrow if they still point at this station.
+function MapPins.ClearWaypoint(entry)
+	if not (entry and isWaypoint(entry)) then
+		return
+	end
+	waypoint = nil
+	if C_Map and C_Map.ClearUserWaypoint and C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() then
+		C_Map.ClearUserWaypoint()
 	end
 	MapPins:Refresh()
 end
