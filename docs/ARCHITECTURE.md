@@ -83,3 +83,20 @@ Fields are separated by `|`, and the first field is the protocol version.
 | `1\|S\|code` | whisper | Reply to a request |
 
 The owner of a station is always the sender name supplied by the game, never a field in the message.
+
+## Runtime wiring
+
+These shared objects and messages connect the WoW-facing modules.
+
+- `ns.stations`: the `Registry` instance, created by `Comm.lua` on `FCS_READY` with `now = GetServerTime`, `blocked = ns.db.blocked`, and an `onChange` that fires `FCS_STATIONS_CHANGED`.
+  It is loaded from `ns.charDB.cache` on ready and saved back on `PLAYER_LOGOUT`.
+  Other modules read it only inside handlers that run after `FCS_READY`.
+- `ns.Comm:Broadcast(msg)` sends an encoded message on the faction channel; `ns.Comm:Whisper(target, msg)` sends one by addon whisper.
+  Every decoded message from another player fires `FCS_MESSAGE(sender, msg, distribution)`.
+  `Comm.lua` itself handles `A`, `X` and `Q`; `Invite.lua` handles `R` and `S`.
+- `Detect.lua` owns the player's own station in `ns.charDB.myStation` (`{ id, mapID, x, y, expiresAt, subzone }`) and fires `FCS_MY_STATION_CHANGED` when it is set or cleared.
+- `ns.db.watch` is the watch list (`[stationId] = true`). Whoever changes it fires `FCS_WATCH_CHANGED`.
+- `ns.MapPins.SetWaypoint(entry)` sets and super-tracks a waypoint to a registry entry (used by pins and the board).
+- `ns.Invite:Request(entry)` asks the entry's owner for an invite. `Invite.lua` fires `FCS_INVITE_STATE(state, entry)` so the board can show progress.
+- `ns.Toast:Show{ title, text, icon, buttons = { { text, onClick } }, timeout, sound }` shows the shared toast.
+- `FCS_TOGGLE_BOARD` opens or closes the Station Board.
