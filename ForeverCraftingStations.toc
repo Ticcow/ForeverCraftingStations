@@ -4,6 +4,7 @@
 ## Author: Ticcow
 ## Version: @project-version@
 ## X-License: MIT
+## X-Curse-Project-ID: 1875499
 ## SavedVariables: ForeverCraftingStationsDB
 ## SavedVariablesPerCharacter: ForeverCraftingStationsCharDB
 ## AddonCompartmentFunc: ForeverCraftingStations_OnAddonCompartmentClick
