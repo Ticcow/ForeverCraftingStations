@@ -15,6 +15,7 @@ local ACCOUNT_DEFAULTS = {
 		raidWhenFull = true, -- turn a full party into a raid so more players can join
 		alerts = true, -- toast for watched stations in my zone
 		alertSound = true,
+		mapPins = true, -- master switch for station pins on the world map and minimap
 		minimapPins = true,
 		showAllOnMap = true, -- false: only watched types get map pins
 		minimapButton = true, -- the minimap button that opens the Station Board

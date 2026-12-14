@@ -172,6 +172,68 @@ function WorldMapPins:Refresh()
 	end
 end
 
+-- Show/hide toggle -------------------------------------------------------------
+-- A round minimap-style button in the map's top-left corner. Grey when pins are hidden.
+
+local toggle
+
+local function updateToggle()
+	if not toggle then
+		return
+	end
+	local shown = ns.MapPins.IsShown()
+	toggle.icon:SetDesaturated(not shown)
+	toggle.icon:SetAlpha(shown and 1 or 0.6)
+end
+
+local function onToggleEnter(self)
+	local shown = ns.MapPins.IsShown()
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText("Crafting stations", 1, 0.82, 0)
+	GameTooltip:AddLine(shown and "Station pins are shown." or "Station pins are hidden.", 1, 1, 1)
+	GameTooltip:AddLine(shown and "Click to hide them." or "Click to show them.", 0.6, 0.6, 0.6)
+	GameTooltip:Show()
+end
+
+local function createToggle()
+	local parent = WorldMapFrame.ScrollContainer or WorldMapFrame
+	local button = CreateFrame("Button", nil, parent)
+	button:SetSize(31, 31)
+	button:SetPoint("TOPLEFT", parent, "TOPLEFT", 4, -4)
+	button:SetFrameLevel(parent:GetFrameLevel() + 20)
+	local background = button:CreateTexture(nil, "BACKGROUND")
+	background:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
+	background:SetSize(24, 24)
+	background:SetPoint("CENTER")
+	button.icon = button:CreateTexture(nil, "ARTWORK")
+	button.icon:SetTexture(ns.MapPins.TOGGLE_ICON)
+	button.icon:SetSize(18, 18)
+	button.icon:SetPoint("CENTER")
+	button.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+	local border = button:CreateTexture(nil, "OVERLAY")
+	border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+	border:SetSize(50, 50)
+	border:SetPoint("TOPLEFT")
+	button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight", "ADD")
+	button:SetScript("OnClick", function(self)
+		ns.MapPins.SetShown(not ns.MapPins.IsShown())
+		onToggleEnter(self)
+	end)
+	button:SetScript("OnEnter", onToggleEnter)
+	button:SetScript("OnLeave", function(self)
+		if GameTooltip:IsOwned(self) then
+			GameTooltip:Hide()
+		end
+	end)
+	return button
+end
+
+ns:RegisterEvent("FCS_SETTINGS_CHANGED", function(key)
+	if key == "mapPins" then
+		updateToggle()
+	end
+end)
+
 ns:RegisterEvent("FCS_READY", function()
 	local supported = WorldMapFrame
 		and WorldMapFrame.AddDataProvider
@@ -182,6 +244,8 @@ ns:RegisterEvent("FCS_READY", function()
 		ns:Log("WorldMapPins: world map data providers are not available")
 		return
 	end
+	toggle = createToggle()
+	updateToggle()
 	WorldMapFrame.pinPools[TEMPLATE] = createPinPool()
 	provider = newProvider()
 	WorldMapFrame:AddDataProvider(provider)

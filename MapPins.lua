@@ -8,6 +8,7 @@ local MINIMAP_PIN_SIZE = 20 -- about the size of the player arrow
 -- Pins whose stations lie within this many yards of each other share one pin.
 local CLUSTER_RADIUS = 500
 MapPins.CLUSTER_RADIUS = CLUSTER_RADIUS
+MapPins.TOGGLE_ICON = "Interface\\Icons\\Trade_BlackSmithing" -- the addon's anvil, also on the minimap button
 local FALLBACK_ICON = "Interface\\Icons\\Trade_Engineering"
 
 -- Classic trade icons, used when a station has no known item ID.
@@ -293,18 +294,19 @@ end
 -- Stations to draw, in order: mine, then watched, then the rest.
 local function visibleStations()
 	local settings, watch = ns.db.settings, ns.db.watch
+	local pinsOn = settings.mapPins ~= false
 	local mine = myEntry(GetServerTime())
 	local first, rest = {}, {}
-	if mine and isPlaceable(mine) then
+	if mine and isPlaceable(mine) and (pinsOn or isWaypoint(mine)) then
 		first[1] = { entry = mine, isMine = true }
 	end
 	if ns.stations and ns.stations.Query then
 		for _, entry in ipairs(ns.stations:Query({})) do
 			local isSelf = mine and ns.Util.SameName(entry.owner, mine.owner)
 			if not isSelf and isPlaceable(entry) then
-				if watch[entry.id] then
+				if pinsOn and watch[entry.id] then
 					first[#first + 1] = { entry = entry }
-				elseif settings.showAllOnMap or isWaypoint(entry) then
+				elseif (pinsOn and settings.showAllOnMap) or isWaypoint(entry) then
 					rest[#rest + 1] = { entry = entry }
 				end
 			end
@@ -479,6 +481,15 @@ ns:RegisterEvent("FCS_STATIONS_CHANGED", refresh)
 ns:RegisterEvent("FCS_WATCH_CHANGED", refresh)
 ns:RegisterEvent("FCS_MY_STATION_CHANGED", refresh)
 ns:RegisterEvent("USER_WAYPOINT_UPDATED", onUserWaypointUpdated)
+
+-- Show or hide all station pins (the waypoint station always shows).
+function MapPins.SetShown(shown)
+	ns.Settings:Set("mapPins", shown and true or false)
+end
+
+function MapPins.IsShown()
+	return ns.db.settings.mapPins ~= false
+end
 
 -- Shared with WorldMapPins.
 MapPins.AcquireStation = acquire

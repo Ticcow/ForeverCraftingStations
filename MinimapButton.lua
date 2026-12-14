@@ -1,10 +1,9 @@
 -- MinimapButton: the round button on the minimap edge, via LibDBIcon-1.0.
--- Left-click opens the Station Board, right-click the settings. It can be
+-- Left-click opens the Station Board, right-click a menu to show or hide the
+-- station pins on the maps, or open the settings. It can be
 -- dragged around the minimap and hidden in the settings, and minimap button
 -- collectors pick it up like any other LibDBIcon button.
 local addonName, ns = ...
-
-local ICON = "Interface\\Icons\\Trade_BlackSmithing"
 
 local function counts()
 	local live, watched = 0, 0
@@ -19,9 +18,28 @@ local function counts()
 	return live, watched
 end
 
-local function onClick(_, button)
-	if button == "RightButton" then
+local function showMenu(owner)
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then
 		ns.Settings:Open()
+		return
+	end
+	MenuUtil.CreateContextMenu(owner, function(_, root)
+		root:CreateTitle("Forever Crafting Stations")
+		root:CreateCheckbox("Show station pins on the maps", ns.MapPins.IsShown, function()
+			ns.MapPins.SetShown(not ns.MapPins.IsShown())
+		end)
+		root:CreateButton("Station Board", function()
+			ns:Fire("FCS_TOGGLE_BOARD")
+		end)
+		root:CreateButton("Settings", function()
+			ns.Settings:Open()
+		end)
+	end)
+end
+
+local function onClick(owner, button)
+	if button == "RightButton" then
+		showMenu(owner)
 	else
 		ns:Fire("FCS_TOGGLE_BOARD")
 	end
@@ -31,8 +49,14 @@ local function onTooltipShow(tooltip)
 	local live, watched = counts()
 	tooltip:AddLine("Forever Crafting Stations", 1, 0.82, 0)
 	tooltip:AddLine(("%d stations shared, %d you watch"):format(live, watched), 1, 1, 1)
+	tooltip:AddLine(
+		ns.MapPins.IsShown() and "Station pins on the maps: shown" or "Station pins on the maps: hidden",
+		1,
+		1,
+		1
+	)
 	tooltip:AddLine("Left-click: Station Board", 0.6, 0.6, 0.6)
-	tooltip:AddLine("Right-click: Settings", 0.6, 0.6, 0.6)
+	tooltip:AddLine("Right-click: show/hide map pins, settings", 0.6, 0.6, 0.6)
 	tooltip:AddLine("Drag: move around the minimap", 0.6, 0.6, 0.6)
 end
 
@@ -59,7 +83,7 @@ ns:RegisterEvent("FCS_READY", function()
 	local launcher = ldb:NewDataObject(addonName, {
 		type = "launcher",
 		label = "Forever Crafting Stations",
-		icon = ICON,
+		icon = ns.MapPins.TOGGLE_ICON,
 		OnClick = onClick,
 		OnTooltipShow = onTooltipShow,
 	})

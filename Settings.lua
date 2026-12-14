@@ -31,6 +31,12 @@ local OPTIONS = {
 	},
 	{ key = "alertSound", name = "Play a sound with alerts", tooltip = "Play a short sound when an alert appears." },
 	{
+		key = "mapPins",
+		name = "Show station pins on the maps",
+		tooltip = "Quick toggle: the anvil button on the world map, or right-click the minimap button."
+			.. " A station you set a waypoint to always shows.",
+	},
+	{
 		key = "minimapButton",
 		name = "Show the minimap button",
 		tooltip = "A button on the minimap edge: left-click opens the Station Board, right-click the settings.",
@@ -61,7 +67,7 @@ local function notify(key)
 	end
 	known[key] = value
 	ns:Fire("FCS_SETTINGS_CHANGED", key)
-	if (key == "minimapPins" or key == "showAllOnMap") and ns.MapPins and ns.MapPins.Refresh then
+	if (key == "mapPins" or key == "minimapPins" or key == "showAllOnMap") and ns.MapPins and ns.MapPins.Refresh then
 		ns.MapPins:Refresh()
 	end
 end
