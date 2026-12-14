@@ -1,4 +1,4 @@
--- Comm: the faction addon channel, a paced send queue and (in a later PR) message receive.
+-- Comm: the faction addon channel, a paced send queue and message receive.
 -- WoW-facing. Messages are tables encoded by ns.Protocol; see docs/ARCHITECTURE.md.
 local _, ns = ...
 
@@ -177,6 +177,251 @@ end)
 ns:RegisterEvent("CHANNEL_UI_UPDATE", resolveChannel)
 
 -- Receive --------------------------------------------------------------------
--- Added in a later PR: CHAT_MSG_ADDON decoding into ns.stations, FCS_MESSAGE,
--- replies to "Q" and /fcs sim. It uses Comm:GetChannel() to recognize the
--- faction channel and Comm:Whisper() for replies.
+-- Decodes CHAT_MSG_ADDON into ns.stations, answers "Q" with our own station and
+-- fires FCS_MESSAGE for every decoded message (Invite.lua handles "R" and "S").
+
+local Util, Data = ns.Util, ns.Data
+
+local PRUNE_INTERVAL = 15 -- seconds between registry prunes while it has entries
+local Q_REPLY_COOLDOWN = 60 -- seconds between two "Q" replies to the same asker
+local LIMITER_PRUNE_EVERY = 100 -- received messages between rate limiter prunes
+local ZONE_MAP_TYPE = Enum and Enum.UIMapType and Enum.UIMapType.Zone or 3
+
+local limiter = Util.NewRateLimiter({ capacity = 6, perSecond = 0.2, now = GetTime })
+local receivedCount = 0
+local lastReply = {} -- [name key] = GetTime() of our last "Q" reply
+local pruneTicker
+local queried = false
+local notFoundPattern -- Lua pattern built from ERR_CHAT_PLAYER_NOT_FOUND_S
+
+-- True if any of the values is a secret value (unreadable to addons on this client).
+local function anySecret(...)
+	if not issecretvalue then
+		return false
+	end
+	for i = 1, select("#", ...) do
+		if issecretvalue((select(i, ...))) then
+			return true
+		end
+	end
+	return false
+end
+
+local function isZoneMap(mapID)
+	local info = C_Map.GetMapInfo(mapID)
+	return info ~= nil and info.mapType == ZONE_MAP_TYPE
+end
+
+-- Drop expired rate limiter buckets and "Q" reply cooldowns to bound memory.
+local function pruneLimits()
+	limiter:Prune()
+	local now = GetTime()
+	for key, at in pairs(lastReply) do
+		if now - at >= Q_REPLY_COOLDOWN then
+			lastReply[key] = nil
+		end
+	end
+end
+
+-- Registry prune ticker: runs only while the registry has entries.
+local function updatePruneTicker()
+	local count = ns.stations and ns.stations:Count() or 0
+	if count > 0 and not pruneTicker then
+		pruneTicker = C_Timer.NewTicker(PRUNE_INTERVAL, function()
+			ns.stations:Prune()
+			pruneLimits()
+			updatePruneTicker()
+		end)
+	elseif count == 0 and pruneTicker then
+		pruneTicker:Cancel()
+		pruneTicker = nil
+	end
+end
+
+-- Whisper our live station back to someone who sent "Q", at most once per minute.
+local function answerQuery(sender)
+	local mine = ns.charDB.myStation
+	if not ns.db.settings.share or type(mine) ~= "table" or (mine.expiresAt or 0) <= GetServerTime() then
+		return
+	end
+	local key = Util.NameKey(sender)
+	local now = GetTime()
+	if lastReply[key] and now - lastReply[key] < Q_REPLY_COOLDOWN then
+		return
+	end
+	lastReply[key] = now
+	Comm:Whisper(sender, {
+		type = "A",
+		id = mine.id,
+		mapID = mine.mapID,
+		x = mine.x,
+		y = mine.y,
+		expiresAt = mine.expiresAt,
+		subzone = mine.subzone,
+	})
+end
+
+-- Rate limit, decode, validate and dispatch one message from another player.
+-- Every message passes through here, simulated ones included.
+local function process(sender, text, distribution)
+	if not ns.stations then
+		return -- before FCS_READY
+	end
+	receivedCount = receivedCount + 1
+	if receivedCount % LIMITER_PRUNE_EVERY == 0 then
+		pruneLimits()
+	end
+	if not limiter:Allow(Util.NameKey(sender)) then
+		ns:Log("comm: rate limited %s", sender)
+		return
+	end
+	local msg, reason = Protocol.Decode(text, { now = GetServerTime(), isZoneMap = isZoneMap })
+	if not msg then
+		ns:Log("comm: dropped %s from %s (%s)", text, sender, tostring(reason))
+		return
+	end
+	if msg.type == "A" then
+		ns.stations:Upsert(sender, msg)
+	elseif msg.type == "X" then
+		local entry = ns.stations:Get(sender)
+		if entry and entry.id == msg.id then
+			ns.stations:Remove(sender)
+		end
+	elseif msg.type == "Q" then
+		answerQuery(sender)
+	end
+	ns:Fire("FCS_MESSAGE", sender, msg, distribution)
+end
+
+-- True if a CHANNEL message came from our faction channel. Accept when either the
+-- channel name or number matches, or when neither field is usable.
+local function isOurChannel(localID, name)
+	local ourName, ourNumber = Comm:GetChannel()
+	local nameUsable = type(name) == "string" and name ~= ""
+	local idUsable = type(localID) == "number" and localID > 0
+	if not nameUsable and not idUsable then
+		return true
+	end
+	return (nameUsable and ourName ~= nil and name:lower() == ourName:lower()) or (idUsable and localID == ourNumber)
+end
+
+ns:RegisterEvent("CHAT_MSG_ADDON", function(prefix, text, distribution, sender, _, _, localID, name)
+	if anySecret(prefix, text, sender) or prefix ~= Protocol.PREFIX then
+		return
+	end
+	if Util.SameName(sender, UnitName("player")) then
+		return
+	end
+	if distribution == "CHANNEL" and (anySecret(localID, name) or not isOurChannel(localID, name)) then
+		return
+	end
+	process(sender, text, distribution)
+end)
+
+-- Saved items are untrusted: keep only well-formed entries for known stations.
+local function validCacheItem(item)
+	return type(item) == "table"
+		and Data.Get(item.id) ~= nil
+		and type(item.mapID) == "number"
+		and item.mapID >= 1
+		and type(item.x) == "number"
+		and item.x >= 0
+		and item.x <= 1
+		and type(item.y) == "number"
+		and item.y >= 0
+		and item.y <= 1
+end
+
+-- Registered at file load so ns.stations exists before later modules' FCS_READY handlers run.
+ns:RegisterEvent("FCS_READY", function()
+	ns.stations = ns.Registry.New({
+		now = GetServerTime,
+		blocked = ns.db.blocked,
+		onChange = function()
+			updatePruneTicker()
+			ns:Fire("FCS_STATIONS_CHANGED")
+		end,
+	})
+	local cached = {}
+	for _, item in ipairs(type(ns.charDB.cache) == "table" and ns.charDB.cache or {}) do
+		if validCacheItem(item) then
+			table.insert(cached, item)
+		end
+	end
+	ns.stations:Load(cached)
+end)
+
+ns:RegisterEvent("PLAYER_LOGOUT", function()
+	if ns.stations then
+		ns.charDB.cache = ns.stations:Serialize()
+	end
+end)
+
+-- Ask owners already in the channel to whisper their live stations, once per session.
+ns:RegisterEvent("FCS_COMM_READY", function()
+	if not queried then
+		queried = true
+		Comm:Broadcast({ type = "Q" })
+	end
+end)
+
+-- "No player named 'X' is currently playing." means X logged off: forget their station.
+ns:RegisterEvent("CHAT_MSG_SYSTEM", function(text)
+	if not ns.stations or type(ERR_CHAT_PLAYER_NOT_FOUND_S) ~= "string" or anySecret(text) then
+		return
+	end
+	if not notFoundPattern then
+		local escaped = ERR_CHAT_PLAYER_NOT_FOUND_S:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
+		notFoundPattern = "^" .. escaped:gsub("%%%%s", "(.+)") .. "$"
+	end
+	local name = type(text) == "string" and text:match(notFoundPattern)
+	if name then
+		ns.stations:Remove(name)
+	end
+end)
+
+--@debug@
+-- /fcs sim [n]: inject n fake announcements around the player through process(),
+-- bypassing only the own-sender and channel checks.
+local function playerPosition()
+	local hbd = LibStub and LibStub("HereBeDragons-2.0", true)
+	if hbd then
+		local x, y, mapID = hbd:GetPlayerZonePosition()
+		if mapID then
+			return mapID, x or 0.5, y or 0.5
+		end
+	end
+	local mapID = C_Map.GetBestMapForUnit("player")
+	local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+	if pos then
+		return mapID, pos:GetXY()
+	end
+	return mapID, 0.5, 0.5
+end
+
+ns:RegisterSlash("sim", "simulate n station announcements nearby (debug)", function(rest)
+	local n = math.max(1, math.min(20, tonumber(rest) or 3))
+	local mapID, px, py = playerPosition()
+	if not mapID then
+		ns:Print("sim: no player map")
+		return
+	end
+	local clamp = function(v)
+		return math.max(0, math.min(1, v))
+	end
+	for i = 1, n do
+		local def = Data.STATIONS[math.random(#Data.STATIONS)]
+		local text = Protocol.Encode({
+			type = "A",
+			id = def.id,
+			mapID = mapID,
+			x = clamp(px + (math.random() - 0.5) * 0.04),
+			y = clamp(py + (math.random() - 0.5) * 0.04),
+			expiresAt = GetServerTime() + math.random(120, 900),
+			subzone = "Simulated",
+		})
+		process("Simtest" .. i, text, "CHANNEL")
+	end
+	ns:Print(("sim: injected %d announcements on map %d"):format(n, mapID))
+end)
+--@end-debug@
