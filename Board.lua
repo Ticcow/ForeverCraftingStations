@@ -15,23 +15,6 @@ local ACTION_WIDTH = 90 -- right-side slot on each row, reserved for Join/Waypoi
 local EMPTY_TEXT = "No stations shared nearby yet. When someone on your faction places a crafting station, "
 	.. "it appears here."
 
--- Classic trade icons, used when a station has no known item icon.
-local PROFESSION_ICONS = {
-	["Alchemy"] = "Interface\\Icons\\Trade_Alchemy",
-	["Blacksmithing"] = "Interface\\Icons\\Trade_BlackSmithing",
-	["Enchanting"] = "Interface\\Icons\\Trade_Engraving",
-	["Engineering"] = "Interface\\Icons\\Trade_Engineering",
-	["Leatherworking"] = "Interface\\Icons\\Trade_LeatherWorking",
-	["Tailoring"] = "Interface\\Icons\\Trade_Tailoring",
-	["Mining"] = "Interface\\Icons\\Trade_Mining",
-	["Herbalism"] = "Interface\\Icons\\Trade_Herbalism",
-	["Skinning"] = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",
-	["Cooking"] = "Interface\\Icons\\INV_Misc_Food_15",
-	["First Aid"] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice",
-	["Fishing"] = "Interface\\Icons\\Trade_Fishing",
-}
-local DEFAULT_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
-
 local FILTER_MODES = { "watched", "stations", "all" }
 local FILTER_LABELS = { watched = "Watched", stations = "Stations", all = "All" }
 local PICKER_COLUMN_WIDTH = 170
@@ -61,11 +44,7 @@ local filter = {} -- the controls' filter, handed to Board:SetFilter
 local filterButtons, picker, pickerChecks, statusText, statusTimer = {}, nil, {}, nil, nil
 
 local function stationIcon(def)
-	if not def then
-		return DEFAULT_ICON
-	end
-	local icon = def.itemID and C_Item.GetItemIconByID(def.itemID)
-	return icon or PROFESSION_ICONS[def.profession] or DEFAULT_ICON
+	return ns.Data.Icon(def)
 end
 
 local function zoneText(entry)

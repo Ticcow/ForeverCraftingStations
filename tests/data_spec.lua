@@ -27,7 +27,8 @@ describe("Data", function()
 			assert.is_true(def.tier == 2 or def.tier == 3)
 			assert.are.equal("number", type(def.skill))
 			assert.is_true(kinds[def.kind])
-			assert.is_true(def.itemID == nil or type(def.itemID) == "number")
+			assert.are.equal("number", type(def.itemID))
+			assert.truthy(def.icon:find("^Interface\\Icons\\[%w_]+$"))
 			assert.are.equal(900, def.ttl)
 		end
 	end)
@@ -45,6 +46,23 @@ describe("Data", function()
 		for _, def in ipairs(Data.STATIONS) do
 			assert.is_true(known[def.profession])
 		end
+	end)
+
+	it("gives every object a distinct item ID", function()
+		local seen = {}
+		for _, def in ipairs(Data.STATIONS) do
+			assert.is_nil(seen[def.itemID])
+			seen[def.itemID] = true
+			assert.are.equal(def, Data.ByItem(def.itemID))
+		end
+	end)
+
+	it("returns icons by def or id, with a fallback", function()
+		local loom = Data.Get("loom")
+		assert.are.equal("Interface\\Icons\\inv_tailoring_80_tidespraylinen", Data.Icon(loom))
+		assert.are.equal(loom.icon, Data.Icon("loom"))
+		assert.are.equal("Interface\\Icons\\inv_misc_questionmark", Data.Icon("teleporter"))
+		assert.are.equal("Interface\\Icons\\inv_misc_questionmark", Data.Icon(nil))
 	end)
 
 	it("looks objects up by id, item and name", function()

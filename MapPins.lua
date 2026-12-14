@@ -8,23 +8,6 @@ local MINIMAP_PIN_SIZE = 20 -- about the size of the player arrow
 -- Pins whose stations lie within this many yards of each other share one pin.
 local CLUSTER_RADIUS = 10
 MapPins.TOGGLE_ICON = "Interface\\Icons\\Trade_BlackSmithing" -- the addon's anvil, also on the minimap button
-local FALLBACK_ICON = "Interface\\Icons\\Trade_Engineering"
-
--- Classic trade icons, used when a station has no known item ID.
-local PROFESSION_ICONS = {
-	["Alchemy"] = "Interface\\Icons\\Trade_Alchemy",
-	["Blacksmithing"] = "Interface\\Icons\\Trade_BlackSmithing",
-	["Enchanting"] = "Interface\\Icons\\Trade_Engraving",
-	["Engineering"] = "Interface\\Icons\\Trade_Engineering",
-	["Leatherworking"] = "Interface\\Icons\\INV_Misc_ArmorKit_17",
-	["Tailoring"] = "Interface\\Icons\\Trade_Tailoring",
-	["Mining"] = "Interface\\Icons\\Trade_Mining",
-	["Herbalism"] = "Interface\\Icons\\Spell_Nature_NatureTouchGrow",
-	["Skinning"] = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01",
-	["Cooking"] = "Interface\\Icons\\INV_Misc_Food_15",
-	["First Aid"] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice",
-	["Fishing"] = "Interface\\Icons\\Trade_Fishing",
-}
 
 local pins -- HereBeDragons-Pins-2.0, resolved on FCS_READY
 -- World map and minimap pins must be distinct frames, so each has its own pool.
@@ -34,13 +17,7 @@ local pools = { minimap = {}, minimapCluster = {} }
 local waypoint
 
 local function iconFor(def)
-	if def and def.itemID and C_Item and C_Item.GetItemIconByID then
-		local icon = C_Item.GetItemIconByID(def.itemID)
-		if icon then
-			return icon
-		end
-	end
-	return (def and PROFESSION_ICONS[def.profession]) or FALLBACK_ICON
+	return ns.Data.Icon(def)
 end
 
 local function minutesLeft(expiresAt)

@@ -200,7 +200,7 @@ local function alert(entry)
 	if ns.db.settings.alertSound then
 		sound = (SOUNDKIT and SOUNDKIT.UI_BNET_TOAST) or 18019
 	end
-	local icon = def and def.itemID and C_Item and C_Item.GetItemIconByID(def.itemID)
+	local icon = ns.Data.Icon(def)
 	Toast:Show({
 		title = name .. " nearby",
 		text = ("%s placed one in %s, about %d min left."):format(entry.owner, placeName(entry), minutes),

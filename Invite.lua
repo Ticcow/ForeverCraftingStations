@@ -248,11 +248,7 @@ local function stationNameById(stationId)
 end
 
 local function stationIcon(stationId)
-	local def = ns.Data.Get(stationId)
-	if def and def.itemID and C_Item and C_Item.GetItemIconByID then
-		return C_Item.GetItemIconByID(def.itemID)
-	end
-	return nil
+	return ns.Data.Icon(stationId)
 end
 
 -- The id of the player's own station while it is live, or nil.

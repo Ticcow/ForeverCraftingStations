@@ -96,10 +96,7 @@ function Thanks:Send(entry)
 end
 
 local function stationIcon(entry)
-	local def = ns.Data.Get(entry.id)
-	if def and def.itemID and C_Item and C_Item.GetItemIconByID then
-		return C_Item.GetItemIconByID(def.itemID)
-	end
+	return ns.Data.Icon(entry.id)
 end
 
 local function prompt(entry)
