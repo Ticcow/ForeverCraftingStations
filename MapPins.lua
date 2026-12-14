@@ -5,8 +5,9 @@ local MapPins = {}
 ns.MapPins = MapPins
 
 local WORLD_PIN_SIZE = 16
+local WORLD_WAYPOINT_SIZE = 22 -- frames the game's own waypoint marker at the same spot
 local MINIMAP_PIN_SIZE = 20 -- about the size of the player arrow
--- Minimap pins whose stations lie within this many yards of each other share one pin.
+-- Pins whose stations lie within this many yards of each other share one pin.
 local CLUSTER_RADIUS = 500
 local FALLBACK_ICON = "Interface\\Icons\\Trade_Engineering"
 -- HBD_PINS_WORLDMAP_SHOW_PARENT is defined by HereBeDragons-Pins; 1 is its value.
@@ -31,8 +32,8 @@ local PROFESSION_ICONS = {
 local pins -- HereBeDragons-Pins-2.0, resolved on FCS_READY
 -- World map and minimap pins must be distinct frames, so each has its own pool.
 -- A pool only grows to the largest number of pins shown at once.
-local pools = { world = {}, minimap = {}, cluster = {} }
--- The station the player last set a waypoint to: { owner, id }. Always shown on the minimap.
+local pools = { world = {}, worldCluster = {}, minimap = {}, minimapCluster = {} }
+-- The station the player last set a waypoint to. Always shown, on both maps, by itself.
 local waypoint
 
 local function iconFor(def)
@@ -144,6 +145,7 @@ local function acquire(pool, index, size, entry, isMine)
 		pin = createStationPin(size)
 		pool[index] = pin
 	end
+	pin:SetSize(size, size)
 	pin.entry = entry
 	pin.isMine = isMine
 	pin.icon:SetTexture(iconFor(ns.Data and ns.Data.Get(entry.id)))
@@ -212,10 +214,10 @@ local function onClusterClick(self)
 end
 
 -- The index-th cluster pin: the first station's icon on a stacked card, with a count.
-local function acquireCluster(index, items)
-	local pin = pools.cluster[index]
+local function acquireCluster(pool, index, size, items)
+	local pin = pool[index]
 	if not pin then
-		pin = createPin(MINIMAP_PIN_SIZE)
+		pin = createPin(size)
 		local card = pin:CreateTexture(nil, "BACKGROUND", nil, -1)
 		card:SetPoint("TOPLEFT", 3, 3)
 		card:SetPoint("BOTTOMRIGHT", 3, 3)
@@ -224,7 +226,7 @@ local function acquireCluster(index, items)
 		pin.count:SetPoint("BOTTOMRIGHT", 3, -2)
 		pin:SetScript("OnEnter", onClusterEnter)
 		pin:SetScript("OnClick", onClusterClick)
-		pools.cluster[index] = pin
+		pool[index] = pin
 	end
 	pin.items = items
 	pin.icon:SetTexture(iconFor(ns.Data and ns.Data.Get(items[1].entry.id)))
@@ -285,51 +287,90 @@ local function visibleStations()
 	return first
 end
 
+-- World positions for grouping. A station without world coordinates is never grouped.
+local function toPoints(items)
+	local HBD = LibStub("HereBeDragons-2.0", true)
+	local points = {}
+	for i, item in ipairs(items) do
+		local entry = item.entry
+		local wx, wy, instance
+		if HBD then
+			wx, wy, instance = HBD:GetWorldCoordinatesFromZone(entry.x, entry.y, entry.mapID)
+		end
+		points[i] = { x = wx or 0, y = wy or 0, instance = wx and instance or entry, item = item }
+	end
+	return points
+end
+
+-- Split items into the waypoint station, lone stations and groups of nearby stations.
+-- Each group is { items, instance, x, y } with x, y the group's world-coordinate centre.
+local function layout(items)
+	local waypointItem, rest = nil, {}
+	for _, item in ipairs(items) do
+		if isWaypoint(item.entry) then
+			waypointItem = item
+		else
+			rest[#rest + 1] = item
+		end
+	end
+	local singles, groups = {}, {}
+	for _, group in ipairs(ns.Util.Cluster(toPoints(rest), CLUSTER_RADIUS)) do
+		if #group == 1 then
+			singles[#singles + 1] = group[1].item
+		else
+			local members, sx, sy = {}, 0, 0
+			for i, point in ipairs(group) do
+				members[i] = point.item
+				sx, sy = sx + point.x, sy + point.y
+			end
+			groups[#groups + 1] = { items = members, instance = group[1].instance, x = sx / #group, y = sy / #group }
+		end
+	end
+	return waypointItem, singles, groups
+end
+
 -- Keep minimap pins above the minimap's own blips, and the waypoint above the rest.
 local function raise(pin, levels)
 	pin:SetFrameLevel(pin:GetParent():GetFrameLevel() + levels)
 end
 
--- Minimap: the waypoint station on its own, the rest grouped by distance.
-local function addMinimapPins(shown)
-	local HBD = LibStub("HereBeDragons-2.0", true)
-	local points, singles, clusters = {}, 0, 0
-	for _, item in ipairs(shown) do
-		if isWaypoint(item.entry) then
-			singles = singles + 1
-			local pin = acquire(pools.minimap, singles, MINIMAP_PIN_SIZE, item.entry, item.isMine)
-			pins:AddMinimapIconMap(MapPins, pin, item.entry.mapID, item.entry.x, item.entry.y, true, true)
-			raise(pin, 10)
-		elseif ns.db.settings.minimapPins then
-			local entry = item.entry
-			local wx, wy, instance
-			if HBD then
-				wx, wy, instance = HBD:GetWorldCoordinatesFromZone(entry.x, entry.y, entry.mapID)
-			end
-			-- Without world coordinates a station is never grouped.
-			points[#points + 1] = { x = wx or 0, y = wy or 0, instance = wx and instance or entry, item = item }
-		end
+local function drawMinimap(items)
+	local waypointItem, singles, groups = layout(items)
+	for i, item in ipairs(singles) do
+		local pin = acquire(pools.minimap, i, MINIMAP_PIN_SIZE, item.entry, item.isMine)
+		pins:AddMinimapIconMap(MapPins, pin, item.entry.mapID, item.entry.x, item.entry.y, true, true)
+		raise(pin, 5)
 	end
-	for _, group in ipairs(ns.Util.Cluster(points, CLUSTER_RADIUS)) do
-		if #group == 1 then
-			local item = group[1].item
-			singles = singles + 1
-			local pin = acquire(pools.minimap, singles, MINIMAP_PIN_SIZE, item.entry, item.isMine)
-			pins:AddMinimapIconMap(MapPins, pin, item.entry.mapID, item.entry.x, item.entry.y, true, true)
-			raise(pin, 5)
-		else
-			local items, sx, sy = {}, 0, 0
-			for i, point in ipairs(group) do
-				items[i] = point.item
-				sx, sy = sx + point.x, sy + point.y
-			end
-			clusters = clusters + 1
-			local pin = acquireCluster(clusters, items)
-			pins:AddMinimapIconWorld(MapPins, pin, group[1].instance, sx / #group, sy / #group, true)
-			raise(pin, 5)
-		end
+	for i, group in ipairs(groups) do
+		local pin = acquireCluster(pools.minimapCluster, i, MINIMAP_PIN_SIZE, group.items)
+		pins:AddMinimapIconWorld(MapPins, pin, group.instance, group.x, group.y, true)
+		raise(pin, 5)
 	end
-	return singles, clusters
+	if waypointItem then
+		local entry = waypointItem.entry
+		local pin = acquire(pools.minimap, #singles + 1, MINIMAP_PIN_SIZE, entry, waypointItem.isMine)
+		pins:AddMinimapIconMap(MapPins, pin, entry.mapID, entry.x, entry.y, true, true)
+		raise(pin, 10)
+	end
+	return #singles + (waypointItem and 1 or 0), #groups
+end
+
+local function drawWorldMap(items)
+	local waypointItem, singles, groups = layout(items)
+	for i, item in ipairs(singles) do
+		local pin = acquire(pools.world, i, WORLD_PIN_SIZE, item.entry, item.isMine)
+		pins:AddWorldMapIconMap(MapPins, pin, item.entry.mapID, item.entry.x, item.entry.y, SHOW_PARENT)
+	end
+	for i, group in ipairs(groups) do
+		local pin = acquireCluster(pools.worldCluster, i, WORLD_PIN_SIZE, group.items)
+		pins:AddWorldMapIconWorld(MapPins, pin, group.instance, group.x, group.y, SHOW_PARENT)
+	end
+	if waypointItem then
+		local entry = waypointItem.entry
+		local pin = acquire(pools.world, #singles + 1, WORLD_WAYPOINT_SIZE, entry, waypointItem.isMine)
+		pins:AddWorldMapIconMap(MapPins, pin, entry.mapID, entry.x, entry.y, SHOW_PARENT)
+	end
+	return #singles + (waypointItem and 1 or 0), #groups
 end
 
 -- Remove every pin and add the visible ones again.
@@ -347,22 +388,28 @@ function MapPins:Refresh()
 	end
 
 	local shown = visibleStations()
-	local hasWaypoint = false
-	for i, item in ipairs(shown) do
-		hasWaypoint = hasWaypoint or isWaypoint(item.entry)
-		local pin = acquire(pools.world, i, WORLD_PIN_SIZE, item.entry, item.isMine)
-		pins:AddWorldMapIconMap(MapPins, pin, item.entry.mapID, item.entry.x, item.entry.y, SHOW_PARENT)
-	end
 	-- A waypoint to a station that is gone is forgotten.
+	local hasWaypoint = false
+	for _, item in ipairs(shown) do
+		hasWaypoint = hasWaypoint or isWaypoint(item.entry)
+	end
 	if not hasWaypoint then
 		waypoint = nil
 	end
-	local singles, clusters = addMinimapPins(shown)
-	ns:Log("MapPins: %d world, %d minimap, %d clusters", #shown, singles, clusters)
+
+	local onMinimap = {}
+	for _, item in ipairs(shown) do
+		if ns.db.settings.minimapPins or isWaypoint(item.entry) then
+			onMinimap[#onMinimap + 1] = item
+		end
+	end
+	local worldPins, worldGroups = drawWorldMap(shown)
+	local miniPins, miniGroups = drawMinimap(onMinimap)
+	ns:Log("MapPins: world %d + %d groups, minimap %d + %d groups", worldPins, worldGroups, miniPins, miniGroups)
 end
 
--- Set and super-track a user waypoint at a registry entry, and pin the station on
--- the minimap. Falls back to printing /way-style coordinates when the waypoint API
+-- Set and super-track a user waypoint at a registry entry, and pin the station on both
+-- maps. Falls back to printing /way-style coordinates when the waypoint API
 -- is missing or refuses the map.
 function MapPins.SetWaypoint(entry)
 	if type(entry) ~= "table" or not isPlaceable(entry) then
