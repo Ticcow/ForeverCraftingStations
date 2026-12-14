@@ -142,4 +142,50 @@ describe("Util", function()
 			assert.is_false(limiter:Allow("a"))
 		end)
 	end)
+
+	describe("Cluster", function()
+		local function pt(name, x, y, instance)
+			return { name = name, x = x, y = y, instance = instance or 0 }
+		end
+
+		local function names(groups)
+			local out = {}
+			for i, group in ipairs(groups) do
+				local list = {}
+				for _, p in ipairs(group) do
+					list[#list + 1] = p.name
+				end
+				out[i] = table.concat(list, ",")
+			end
+			return out
+		end
+
+		it("returns no groups for no points", function()
+			assert.are.same({}, Util.Cluster({}, 500))
+		end)
+
+		it("groups points within the radius and keeps far ones apart", function()
+			local groups = Util.Cluster({ pt("a", 0, 0), pt("b", 300, 400), pt("c", 2000, 0) }, 500)
+			assert.are.same({ "a,b", "c" }, names(groups))
+		end)
+
+		it("includes a point exactly on the radius", function()
+			assert.are.same({ "a,b" }, names(Util.Cluster({ pt("a", 0, 0), pt("b", 0, 500) }, 500)))
+		end)
+
+		it("never groups points on different instances", function()
+			local groups = Util.Cluster({ pt("a", 0, 0, 0), pt("b", 0, 0, 1) }, 500)
+			assert.are.same({ "a", "b" }, names(groups))
+		end)
+
+		it("does not chain through members", function()
+			local groups = Util.Cluster({ pt("a", 0, 0), pt("b", 400, 0), pt("c", 800, 0) }, 500)
+			assert.are.same({ "a,b", "c" }, names(groups))
+		end)
+
+		it("keeps input order inside and across groups", function()
+			local groups = Util.Cluster({ pt("a", 0, 0), pt("far", 5000, 0), pt("b", 10, 0), pt("near", 5010, 0) }, 500)
+			assert.are.same({ "a,b", "far,near" }, names(groups))
+		end)
+	end)
 end)

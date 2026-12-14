@@ -104,3 +104,31 @@ function RateLimiter:Prune()
 		end
 	end
 end
+
+-- Group points ({ x, y, instance }, in yards) that lie close together.
+-- Each point not yet grouped, in input order, starts a group and takes every later
+-- ungrouped point on the same instance within radius of it. Grouping is not chained:
+-- a point near a member but too far from the first point starts its own group.
+-- Returns a list of groups in input order, each a list of points in input order.
+function Util.Cluster(points, radius)
+	local maxSq = radius * radius
+	local grouped, groups = {}, {}
+	for i, first in ipairs(points) do
+		if not grouped[i] then
+			grouped[i] = true
+			local group = { first }
+			for j = i + 1, #points do
+				local p = points[j]
+				if not grouped[j] and p.instance == first.instance then
+					local dx, dy = p.x - first.x, p.y - first.y
+					if dx * dx + dy * dy <= maxSq then
+						grouped[j] = true
+						group[#group + 1] = p
+					end
+				end
+			end
+			groups[#groups + 1] = group
+		end
+	end
+	return groups
+end
