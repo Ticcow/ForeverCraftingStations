@@ -95,7 +95,7 @@ local function myEntry(now)
 	if not mine or not mine.expiresAt or mine.expiresAt <= now then
 		return nil
 	end
-	local entry = { owner = UnitName("player"), mine = true }
+	local entry = { owner = UnitName("player"), mine = true, thanks = ns.charDB.thanks }
 	for key, value in pairs(mine) do
 		entry[key] = value
 	end
@@ -132,7 +132,8 @@ local function fillRow(row, entry)
 	row.icon:SetTexture(stationIcon(def))
 	local name = def and def.name or entry.id
 	row.name:SetText(entry.mine and (name .. " (yours)") or name)
-	row.info:SetText(entry.owner .. " - " .. zoneText(entry))
+	local thanks = (entry.thanks or 0) > 0 and (" |cffffd100(thanked %dx)|r"):format(entry.thanks) or ""
+	row.info:SetText(entry.owner .. thanks .. " - " .. zoneText(entry))
 	setTimeLeft(row, entry)
 	row:Show()
 	if Board.OnRowUpdate then

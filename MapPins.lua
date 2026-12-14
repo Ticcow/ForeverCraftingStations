@@ -76,6 +76,10 @@ local function onEnter(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:SetText(stationName(entry), 1, 0.82, 0)
 	GameTooltip:AddLine("Owner: " .. tostring(entry.owner), 1, 1, 1)
+	local thanks = ns.Thanks and ns.Thanks.Label(entry.thanks)
+	if thanks then
+		GameTooltip:AddLine(thanks, 1, 0.82, 0)
+	end
 	if def then
 		GameTooltip:AddLine(("%s - Tier %d"):format(def.profession, def.tier), 1, 1, 1)
 	end
@@ -246,6 +250,7 @@ local function myEntry(now)
 		x = mine.x,
 		y = mine.y,
 		expiresAt = mine.expiresAt,
+		thanks = ns.charDB.thanks,
 		subzone = mine.subzone,
 	}
 end
