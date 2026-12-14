@@ -63,6 +63,7 @@ read_globals = {
 	"JoinTemporaryChannel",
 	"LeaveParty",
 	"LibStub",
+	"MenuUtil",
 	"NUM_BAG_SLOTS",
 	"NUM_CHAT_WINDOWS",
 	"PlaySound",

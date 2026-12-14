@@ -4,7 +4,10 @@ local _, ns = ...
 local MapPins = {}
 ns.MapPins = MapPins
 
-local PIN_SIZE = 16
+local WORLD_PIN_SIZE = 16
+local MINIMAP_PIN_SIZE = 20 -- about the size of the player arrow
+-- Minimap pins whose stations lie within this many yards of each other share one pin.
+local CLUSTER_RADIUS = 500
 local FALLBACK_ICON = "Interface\\Icons\\Trade_Engineering"
 -- HBD_PINS_WORLDMAP_SHOW_PARENT is defined by HereBeDragons-Pins; 1 is its value.
 local SHOW_PARENT = HBD_PINS_WORLDMAP_SHOW_PARENT or 1
@@ -28,7 +31,9 @@ local PROFESSION_ICONS = {
 local pins -- HereBeDragons-Pins-2.0, resolved on FCS_READY
 -- World map and minimap pins must be distinct frames, so each has its own pool.
 -- A pool only grows to the largest number of pins shown at once.
-local pools = { world = {}, minimap = {} }
+local pools = { world = {}, minimap = {}, cluster = {} }
+-- The station the player last set a waypoint to: { owner, id }. Always shown on the minimap.
+local waypoint
 
 local function iconFor(def)
 	if def and def.itemID and C_Item and C_Item.GetItemIconByID then
@@ -40,12 +45,28 @@ local function iconFor(def)
 	return (def and PROFESSION_ICONS[def.profession]) or FALLBACK_ICON
 end
 
+local function minutesLeft(expiresAt)
+	return math.max(0, math.ceil(((expiresAt or 0) - GetServerTime()) / 60))
+end
+
 local function timeLeftText(expiresAt)
-	local left = (expiresAt or 0) - GetServerTime()
-	if left < 60 then
+	if (expiresAt or 0) - GetServerTime() < 60 then
 		return "Under 1 min left"
 	end
-	return ("About %d min left"):format(math.ceil(left / 60))
+	return ("About %d min left"):format(minutesLeft(expiresAt))
+end
+
+local function stationName(entry)
+	local def = ns.Data and ns.Data.Get(entry.id)
+	return def and def.name or tostring(entry.id)
+end
+
+-- "|T...|t Tanning Rack", for tooltips and menus.
+local function iconLabel(entry)
+	return ("|T%s:14:14:0:0:64:64:5:59:5:59|t %s"):format(
+		tostring(iconFor(ns.Data and ns.Data.Get(entry.id))),
+		stationName(entry)
+	)
 end
 
 local function onEnter(self)
@@ -55,7 +76,7 @@ local function onEnter(self)
 	end
 	local def = ns.Data and ns.Data.Get(entry.id)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-	GameTooltip:SetText(def and def.name or tostring(entry.id), 1, 0.82, 0)
+	GameTooltip:SetText(stationName(entry), 1, 0.82, 0)
 	GameTooltip:AddLine("Owner: " .. tostring(entry.owner), 1, 1, 1)
 	if def then
 		GameTooltip:AddLine(("%s - Tier %d"):format(def.profession, def.tier), 1, 1, 1)
@@ -90,9 +111,9 @@ local function onClick(self)
 end
 
 -- A small Classic-style icon: thin gold frame with the cropped icon inset by 1 pixel.
-local function createPin()
+local function createPin(size)
 	local pin = CreateFrame("Button", nil, UIParent)
-	pin:SetSize(PIN_SIZE, PIN_SIZE)
+	pin:SetSize(size, size)
 	pin:Hide()
 	local border = pin:CreateTexture(nil, "BACKGROUND")
 	border:SetAllPoints()
@@ -105,17 +126,22 @@ local function createPin()
 	highlight:SetAllPoints(pin.icon)
 	highlight:SetColorTexture(1, 1, 1, 0.25)
 	pin:RegisterForClicks("LeftButtonUp")
-	pin:SetScript("OnEnter", onEnter)
 	pin:SetScript("OnLeave", onLeave)
+	return pin
+end
+
+local function createStationPin(size)
+	local pin = createPin(size)
+	pin:SetScript("OnEnter", onEnter)
 	pin:SetScript("OnClick", onClick)
 	return pin
 end
 
--- The pool's index-th pin, created on first use, bound to an entry.
-local function acquire(pool, index, entry, isMine)
+-- The pool's index-th station pin, created on first use, bound to an entry.
+local function acquire(pool, index, size, entry, isMine)
 	local pin = pool[index]
 	if not pin then
-		pin = createPin()
+		pin = createStationPin(size)
 		pool[index] = pin
 	end
 	pin.entry = entry
@@ -123,6 +149,90 @@ local function acquire(pool, index, entry, isMine)
 	pin.icon:SetTexture(iconFor(ns.Data and ns.Data.Get(entry.id)))
 	return pin
 end
+
+-- Cluster pins --------------------------------------------------------------
+
+local function onClusterEnter(self)
+	local items = self.items
+	if not items then
+		return
+	end
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(("%d stations nearby"):format(#items), 1, 0.82, 0)
+	for _, item in ipairs(items) do
+		local entry = item.entry
+		GameTooltip:AddDoubleLine(
+			iconLabel(entry),
+			("%s, %d min"):format(tostring(entry.owner), minutesLeft(entry.expiresAt)),
+			1,
+			1,
+			1,
+			0.8,
+			0.8,
+			0.8
+		)
+	end
+	GameTooltip:AddLine("Click: choose a station", 0.6, 0.6, 0.6)
+	GameTooltip:Show()
+end
+
+-- A menu with one submenu per station: request an invite or set a waypoint.
+local function onClusterClick(self)
+	local items = self.items
+	if not items then
+		return
+	end
+	onLeave(self)
+	if not (MenuUtil and MenuUtil.CreateContextMenu) then
+		ns:Fire("FCS_TOGGLE_BOARD")
+		return
+	end
+	MenuUtil.CreateContextMenu(self, function(_, root)
+		root:CreateTitle(("%d stations nearby"):format(#items))
+		for _, item in ipairs(items) do
+			local entry = item.entry
+			local label = ("%s - %s (%d min)"):format(
+				iconLabel(entry),
+				tostring(entry.owner),
+				minutesLeft(entry.expiresAt)
+			)
+			local station = root:CreateButton(label)
+			if not item.isMine then
+				station:CreateButton("Request invite", function()
+					if ns.Invite and ns.Invite.Request then
+						ns.Invite:Request(entry)
+					end
+				end)
+			end
+			station:CreateButton("Set waypoint", function()
+				MapPins.SetWaypoint(entry)
+			end)
+		end
+	end)
+end
+
+-- The index-th cluster pin: the first station's icon on a stacked card, with a count.
+local function acquireCluster(index, items)
+	local pin = pools.cluster[index]
+	if not pin then
+		pin = createPin(MINIMAP_PIN_SIZE)
+		local card = pin:CreateTexture(nil, "BACKGROUND", nil, -1)
+		card:SetPoint("TOPLEFT", 3, 3)
+		card:SetPoint("BOTTOMRIGHT", 3, 3)
+		card:SetColorTexture(0.55, 0.42, 0.12, 0.9)
+		pin.count = pin:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+		pin.count:SetPoint("BOTTOMRIGHT", 3, -2)
+		pin:SetScript("OnEnter", onClusterEnter)
+		pin:SetScript("OnClick", onClusterClick)
+		pools.cluster[index] = pin
+	end
+	pin.items = items
+	pin.icon:SetTexture(iconFor(ns.Data and ns.Data.Get(items[1].entry.id)))
+	pin.count:SetText(#items)
+	return pin
+end
+
+-- Refresh -------------------------------------------------------------------
 
 -- The player's own live station as a registry-shaped entry, or nil.
 local function myEntry(now)
@@ -145,7 +255,84 @@ local function isPlaceable(entry)
 	return type(entry.mapID) == "number" and type(entry.x) == "number" and type(entry.y) == "number"
 end
 
--- Remove every pin and add one per visible entry.
+local function isWaypoint(entry)
+	return waypoint ~= nil and entry.id == waypoint.id and ns.Util.SameName(entry.owner, waypoint.owner)
+end
+
+-- Stations to draw, in order: mine, then watched, then the rest.
+local function visibleStations()
+	local settings, watch = ns.db.settings, ns.db.watch
+	local mine = myEntry(GetServerTime())
+	local first, rest = {}, {}
+	if mine and isPlaceable(mine) then
+		first[1] = { entry = mine, isMine = true }
+	end
+	if ns.stations and ns.stations.Query then
+		for _, entry in ipairs(ns.stations:Query({})) do
+			local isSelf = mine and ns.Util.SameName(entry.owner, mine.owner)
+			if not isSelf and isPlaceable(entry) then
+				if watch[entry.id] then
+					first[#first + 1] = { entry = entry }
+				elseif settings.showAllOnMap or isWaypoint(entry) then
+					rest[#rest + 1] = { entry = entry }
+				end
+			end
+		end
+	end
+	for _, item in ipairs(rest) do
+		first[#first + 1] = item
+	end
+	return first
+end
+
+-- Keep minimap pins above the minimap's own blips, and the waypoint above the rest.
+local function raise(pin, levels)
+	pin:SetFrameLevel(pin:GetParent():GetFrameLevel() + levels)
+end
+
+-- Minimap: the waypoint station on its own, the rest grouped by distance.
+local function addMinimapPins(shown)
+	local HBD = LibStub("HereBeDragons-2.0", true)
+	local points, singles, clusters = {}, 0, 0
+	for _, item in ipairs(shown) do
+		if isWaypoint(item.entry) then
+			singles = singles + 1
+			local pin = acquire(pools.minimap, singles, MINIMAP_PIN_SIZE, item.entry, item.isMine)
+			pins:AddMinimapIconMap(MapPins, pin, item.entry.mapID, item.entry.x, item.entry.y, true, true)
+			raise(pin, 10)
+		elseif ns.db.settings.minimapPins then
+			local entry = item.entry
+			local wx, wy, instance
+			if HBD then
+				wx, wy, instance = HBD:GetWorldCoordinatesFromZone(entry.x, entry.y, entry.mapID)
+			end
+			-- Without world coordinates a station is never grouped.
+			points[#points + 1] = { x = wx or 0, y = wy or 0, instance = wx and instance or entry, item = item }
+		end
+	end
+	for _, group in ipairs(ns.Util.Cluster(points, CLUSTER_RADIUS)) do
+		if #group == 1 then
+			local item = group[1].item
+			singles = singles + 1
+			local pin = acquire(pools.minimap, singles, MINIMAP_PIN_SIZE, item.entry, item.isMine)
+			pins:AddMinimapIconMap(MapPins, pin, item.entry.mapID, item.entry.x, item.entry.y, true, true)
+			raise(pin, 5)
+		else
+			local items, sx, sy = {}, 0, 0
+			for i, point in ipairs(group) do
+				items[i] = point.item
+				sx, sy = sx + point.x, sy + point.y
+			end
+			clusters = clusters + 1
+			local pin = acquireCluster(clusters, items)
+			pins:AddMinimapIconWorld(MapPins, pin, group[1].instance, sx / #group, sy / #group, true)
+			raise(pin, 5)
+		end
+	end
+	return singles, clusters
+end
+
+-- Remove every pin and add the visible ones again.
 function MapPins:Refresh()
 	if not pins or not ns.db then
 		return
@@ -154,51 +341,36 @@ function MapPins:Refresh()
 	pins:RemoveAllMinimapIcons(MapPins)
 	for _, pool in pairs(pools) do
 		for _, pin in ipairs(pool) do
-			pin.entry = nil
+			pin.entry, pin.items = nil, nil
 			pin:Hide()
 		end
 	end
 
-	local settings, watch = ns.db.settings, ns.db.watch
-	local shown = {}
-	local mine = myEntry(GetServerTime())
-	if mine then
-		shown[1] = { entry = mine, isMine = true }
+	local shown = visibleStations()
+	local hasWaypoint = false
+	for i, item in ipairs(shown) do
+		hasWaypoint = hasWaypoint or isWaypoint(item.entry)
+		local pin = acquire(pools.world, i, WORLD_PIN_SIZE, item.entry, item.isMine)
+		pins:AddWorldMapIconMap(MapPins, pin, item.entry.mapID, item.entry.x, item.entry.y, SHOW_PARENT)
 	end
-	if ns.stations and ns.stations.Query then
-		for _, entry in ipairs(ns.stations:Query({})) do
-			local isSelf = mine and ns.Util and ns.Util.SameName(entry.owner, mine.owner)
-			if not isSelf and (settings.showAllOnMap or watch[entry.id]) then
-				shown[#shown + 1] = { entry = entry, isMine = false }
-			end
-		end
+	-- A waypoint to a station that is gone is forgotten.
+	if not hasWaypoint then
+		waypoint = nil
 	end
-
-	local count = 0
-	for _, item in ipairs(shown) do
-		local entry = item.entry
-		if isPlaceable(entry) then
-			count = count + 1
-			local worldPin = acquire(pools.world, count, entry, item.isMine)
-			pins:AddWorldMapIconMap(MapPins, worldPin, entry.mapID, entry.x, entry.y, SHOW_PARENT)
-			if settings.minimapPins then
-				local miniPin = acquire(pools.minimap, count, entry, item.isMine)
-				pins:AddMinimapIconMap(MapPins, miniPin, entry.mapID, entry.x, entry.y, true, true)
-			end
-		end
-	end
-	ns:Log("MapPins: %d pins", count)
+	local singles, clusters = addMinimapPins(shown)
+	ns:Log("MapPins: %d world, %d minimap, %d clusters", #shown, singles, clusters)
 end
 
--- Set and super-track a user waypoint at a registry entry. Falls back to printing
--- /way-style coordinates when the waypoint API is missing or refuses the map.
+-- Set and super-track a user waypoint at a registry entry, and pin the station on
+-- the minimap. Falls back to printing /way-style coordinates when the waypoint API
+-- is missing or refuses the map.
 function MapPins.SetWaypoint(entry)
 	if type(entry) ~= "table" or not isPlaceable(entry) then
 		return
 	end
-	local def = ns.Data and ns.Data.Get(entry.id)
-	local label = def and def.name or tostring(entry.id)
+	local label = stationName(entry)
 	local mapID, x, y = entry.mapID, entry.x, entry.y
+	waypoint = { owner = entry.owner, id = entry.id, mapID = mapID, x = x, y = y }
 	local canSet = C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates
 	if canSet and C_Map.CanSetUserWaypointOnMap then
 		canSet = C_Map.CanSetUserWaypointOnMap(mapID)
@@ -211,6 +383,24 @@ function MapPins.SetWaypoint(entry)
 		ns:Print(("Waypoint set to %s (%s) at %.1f, %.1f."):format(label, tostring(entry.owner), x * 100, y * 100))
 	else
 		ns:Print(("%s (%s): /way #%d %.1f %.1f"):format(label, tostring(entry.owner), mapID, x * 100, y * 100))
+	end
+	MapPins:Refresh()
+end
+
+-- Clearing or moving the game's waypoint also drops the station's minimap pin.
+local function onUserWaypointUpdated()
+	if not waypoint or not (C_Map and C_Map.HasUserWaypoint) then
+		return
+	end
+	local point = C_Map.HasUserWaypoint() and C_Map.GetUserWaypoint()
+	local pos = point and point.position
+	local same = pos
+		and point.uiMapID == waypoint.mapID
+		and math.abs(pos.x - waypoint.x) < 0.001
+		and math.abs(pos.y - waypoint.y) < 0.001
+	if not same then
+		waypoint = nil
+		MapPins:Refresh()
 	end
 end
 
@@ -229,3 +419,4 @@ end)
 ns:RegisterEvent("FCS_STATIONS_CHANGED", refresh)
 ns:RegisterEvent("FCS_WATCH_CHANGED", refresh)
 ns:RegisterEvent("FCS_MY_STATION_CHANGED", refresh)
+ns:RegisterEvent("USER_WAYPOINT_UPDATED", onUserWaypointUpdated)
