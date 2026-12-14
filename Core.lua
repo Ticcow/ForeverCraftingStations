@@ -4,7 +4,7 @@ local addonName, ns = ...
 ns.name = addonName
 ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata(addonName, "Version")) or "dev"
 
-local SCHEMA = 1
+local SCHEMA = 2
 
 local ACCOUNT_DEFAULTS = {
 	schema = SCHEMA,
@@ -16,7 +16,7 @@ local ACCOUNT_DEFAULTS = {
 		alerts = true, -- toast for watched stations in my zone
 		alertSound = true,
 		minimapPins = true,
-		showAllOnMap = false, -- false: only watched types get map pins
+		showAllOnMap = true, -- false: only watched types get map pins
 		minimapButton = true, -- the minimap button that opens the Station Board
 	},
 	watch = {}, -- [stationId] = true
@@ -41,6 +41,13 @@ local CHAR_DEFAULTS = {
 
 -- Schema migrations: MIGRATIONS[n] upgrades a table from schema n - 1 to n.
 local MIGRATIONS = {}
+
+-- 2: the maps are the main way to find stations, so they show every type by default.
+MIGRATIONS[2] = function(db)
+	if type(db.settings) == "table" then
+		db.settings.showAllOnMap = true
+	end
+end
 
 local function applyDefaults(target, defaults)
 	for key, value in pairs(defaults) do

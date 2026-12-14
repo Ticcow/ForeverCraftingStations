@@ -117,9 +117,8 @@ local function createPin(size)
 	local pin = CreateFrame("Button", nil, UIParent)
 	pin:SetSize(size, size)
 	pin:Hide()
-	local border = pin:CreateTexture(nil, "BACKGROUND")
-	border:SetAllPoints()
-	border:SetColorTexture(0.85, 0.7, 0.25, 0.9)
+	pin.border = pin:CreateTexture(nil, "BACKGROUND")
+	pin.border:SetAllPoints()
 	pin.icon = pin:CreateTexture(nil, "ARTWORK")
 	pin.icon:SetPoint("TOPLEFT", 1, -1)
 	pin.icon:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -139,6 +138,29 @@ local function createStationPin(size)
 	return pin
 end
 
+-- Gold frame for stations the player cares about (watched, own, waypoint), silver otherwise.
+local function setBorder(pin, gold)
+	if gold then
+		pin.border:SetColorTexture(0.85, 0.7, 0.25, 0.9)
+	else
+		pin.border:SetColorTexture(0.55, 0.55, 0.55, 0.9)
+	end
+	-- The second card behind a group pin, a shade darker.
+	if pin.card then
+		if gold then
+			pin.card:SetColorTexture(0.55, 0.42, 0.12, 0.9)
+		else
+			pin.card:SetColorTexture(0.33, 0.33, 0.33, 0.9)
+		end
+	end
+end
+
+local function isHighlighted(entry, isMine)
+	return isMine
+		or ns.db.watch[entry.id] == true
+		or (waypoint ~= nil and entry.id == waypoint.id and ns.Util.SameName(entry.owner, waypoint.owner))
+end
+
 -- The pool's index-th station pin, created on first use, bound to an entry.
 local function acquire(pool, index, size, entry, isMine)
 	local pin = pool[index]
@@ -150,6 +172,7 @@ local function acquire(pool, index, size, entry, isMine)
 	pin.entry = entry
 	pin.isMine = isMine
 	pin.icon:SetTexture(iconFor(ns.Data and ns.Data.Get(entry.id)))
+	setBorder(pin, isHighlighted(entry, isMine))
 	return pin
 end
 
@@ -219,10 +242,9 @@ local function acquireCluster(pool, index, size, items)
 	local pin = pool[index]
 	if not pin then
 		pin = createPin(size)
-		local card = pin:CreateTexture(nil, "BACKGROUND", nil, -1)
-		card:SetPoint("TOPLEFT", 3, 3)
-		card:SetPoint("BOTTOMRIGHT", 3, 3)
-		card:SetColorTexture(0.55, 0.42, 0.12, 0.9)
+		pin.card = pin:CreateTexture(nil, "BACKGROUND", nil, -1)
+		pin.card:SetPoint("TOPLEFT", 3, 3)
+		pin.card:SetPoint("BOTTOMRIGHT", 3, 3)
 		pin.count = pin:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
 		pin.count:SetPoint("BOTTOMRIGHT", 3, -2)
 		pin:SetScript("OnEnter", onClusterEnter)
@@ -231,6 +253,11 @@ local function acquireCluster(pool, index, size, items)
 	end
 	pin.items = items
 	pin.icon:SetTexture(iconFor(ns.Data and ns.Data.Get(items[1].entry.id)))
+	local gold = false
+	for _, item in ipairs(items) do
+		gold = gold or isHighlighted(item.entry, item.isMine)
+	end
+	setBorder(pin, gold)
 	pin.count:SetText(#items)
 	return pin
 end

@@ -38,8 +38,9 @@ local OPTIONS = {
 	{ key = "minimapPins", name = "Show stations on the minimap", tooltip = "Draw station pins on the minimap." },
 	{
 		key = "showAllOnMap",
-		name = "Show all station types on the map (not only watched)",
-		tooltip = "Pin every known station on the maps, not only the types on your watch list.",
+		name = "Show all station types on the map",
+		tooltip = "Pin every shared station on the maps, with watched types framed in gold."
+			.. " When off, only watched types get pins.",
 	},
 }
 

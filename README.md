@@ -7,7 +7,7 @@ They can ask to join your group to use it, and you can invite them automatically
 ## Features
 
 - **Automatic sharing:** placing a station shares it with your faction, with its zone and about how long it has left.
-- **Map pins:** stations show on the world map and minimap. Click a pin to ask for an invite, or shift-click to set a waypoint.
+- **Map pins:** every shared station shows on the world map (zone, continent and Azeroth views) and the minimap, with watched types framed in gold. Click a pin to ask for an invite, or shift-click to set a waypoint.
 - **Station Board** (minimap button, or `/fcs`): search by station, zone or player, filter to the types you watch, and join or set a waypoint from the list.
 - **Watch list:** pick the station types you care about. You get a quiet alert when one appears in your zone. By default it watches the stations your professions use.
 - **Invites:** asking sends a request to the owner. Their addon invites you (automatically by default), and yours accepts that invite only. Joining the owner's group moves you to their layer.
