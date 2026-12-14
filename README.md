@@ -11,6 +11,7 @@ They can ask to join your group to use it, and you can invite them automatically
 - **Station Board** (`/fcs`): search by station, zone or player, filter to the types you watch, and join or set a waypoint from the list.
 - **Watch list:** pick the station types you care about. You get a quiet alert when one appears in your zone. By default it watches the stations your professions use.
 - **Invites:** asking sends a request to the owner. Their addon invites you (automatically by default), and yours accepts that invite only. Joining the owner's group moves you to their layer.
+  When the owner's party is full, it becomes a raid so more players can join, and turns back into a party when 5 or fewer remain.
 
 ## Commands
 

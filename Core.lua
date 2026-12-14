@@ -12,6 +12,7 @@ local ACCOUNT_DEFAULTS = {
 		share = true, -- broadcast stations I place
 		autoInvite = true, -- invite players who request my station
 		autoAccept = true, -- accept the invite I asked for
+		raidWhenFull = true, -- turn a full party into a raid so more players can join
 		alerts = true, -- toast for watched stations in my zone
 		alertSound = true,
 		minimapPins = true,

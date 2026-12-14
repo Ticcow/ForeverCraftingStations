@@ -227,7 +227,8 @@ end)
 -- Answers "R" requests for the player's own station: auto-invites, or asks the
 -- player with a toast, or replies with a status code ("S").
 
-local owner = ns.InviteMachine.NewOwner({ now = GetTime, nameKey = Util.NameKey })
+-- A raid lets many players share one station, so the overall cap is generous.
+local owner = ns.InviteMachine.NewOwner({ now = GetTime, nameKey = Util.NameKey, windowLimit = 30 })
 
 local TOAST_TIMEOUT = 30 -- seconds the "wants to join" toast stays up
 local BLOCKED_GRACE = 5 -- seconds after an auto-invite in which a block is attributed to it
@@ -266,9 +267,95 @@ local function canInvite()
 	return not IsInGroup() or UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")
 end
 
-local function partyFull()
-	return IsInGroup() and not IsInRaid() and GetNumGroupMembers() >= 5
+-- Group size ------------------------------------------------------------------
+-- A full party becomes a raid (when allowed) so more players can join, and goes
+-- back to a party once 5 or fewer remain. Invites still waiting for an answer
+-- count toward the size, so two quick requests cannot overfill a party.
+
+local PARTY_SIZE, RAID_SIZE = 5, 40
+local PENDING_INVITE_TTL = 60 -- seconds an unanswered invite still holds a spot
+
+local pendingInvites = {} -- [name key] = GetTime() of the invite
+local convertedToRaid = false -- we made the raid, so we may turn it back
+
+local function inGroup(name)
+	local unit = IsInRaid() and "raid" or "party"
+	for i = 1, GetNumGroupMembers() do
+		local memberName = UnitName(unit .. i)
+		if memberName and not isSecret(memberName) and Util.SameName(memberName, name) then
+			return true
+		end
+	end
+	return false
 end
+
+-- Group members plus invites that may still be accepted.
+local function expectedSize()
+	local now, pending = GetTime(), 0
+	for key, at in pairs(pendingInvites) do
+		if now - at > PENDING_INVITE_TTL or inGroup(key) then
+			pendingInvites[key] = nil
+		else
+			pending = pending + 1
+		end
+	end
+	return math.max(GetNumGroupMembers(), 1) + pending
+end
+
+local function convert(toRaid)
+	local fn = C_PartyInfo and (toRaid and C_PartyInfo.ConvertToRaid or C_PartyInfo.ConvertToParty)
+	local ok = fn ~= nil and pcall(fn)
+	if not ok then
+		ns:Log("convert to %s failed", toRaid and "raid" or "party")
+	end
+	return ok
+end
+
+-- True when no one else can join: a full raid, or a full party that may not
+-- become a raid.
+local function canRaid()
+	return ns.db.settings.raidWhenFull and IsInGroup() and UnitIsGroupLeader("player")
+end
+
+local function groupFull()
+	local size = expectedSize()
+	if IsInRaid() then
+		return size >= RAID_SIZE
+	end
+	return size >= PARTY_SIZE and not canRaid()
+end
+
+-- Turn a full party into a raid right before inviting into it.
+local function makeRoom(stationId)
+	if IsInRaid() or expectedSize() < PARTY_SIZE or not canRaid() or not convert(true) then
+		return
+	end
+	convertedToRaid = true
+	ns:Print(
+		("Your group is now a raid so more players can use your %s."):format(stationNameById(stationId))
+			.. " It goes back to a party when 5 or fewer remain."
+	)
+end
+
+-- Back to a party once our raid has room for everyone in one.
+ns:RegisterEvent("GROUP_ROSTER_UPDATE", function()
+	if not convertedToRaid then
+		return
+	end
+	if not IsInRaid() then
+		convertedToRaid = false
+	elseif UnitIsGroupLeader("player") and expectedSize() <= PARTY_SIZE and convert(false) then
+		convertedToRaid = false
+		ns:Print("Your group is back to a party.")
+	end
+end)
+
+ns:RegisterEvent("GROUP_LEFT", function()
+	convertedToRaid = false
+	for key in pairs(pendingInvites) do
+		pendingInvites[key] = nil
+	end
+end)
 
 local function sendInvite(name)
 	if C_PartyInfo and C_PartyInfo.InviteUnit then
@@ -278,11 +365,13 @@ local function sendInvite(name)
 end
 
 local function doInvite(name, stationId)
+	makeRoom(stationId)
 	local ok, err = sendInvite(name)
 	if not ok then
 		ns:Log("InviteUnit(%s) failed: %s", name, tostring(err))
 	end
 	owner:RecordInvite(name)
+	pendingInvites[Util.NameKey(name)] = GetTime()
 	ns.Comm:Whisper(name, { type = "S", code = "invited" })
 	ns:Print(("Invited %s to use your %s."):format(name, stationNameById(stationId)))
 end
@@ -326,7 +415,7 @@ ns:RegisterEvent("FCS_MESSAGE", function(sender, msg)
 		autoInvite = ns.db.settings.autoInvite and not autoInviteBlocked,
 		inInstance = (IsInInstance()) and true or false,
 		canInvite = canInvite(),
-		partyFull = partyFull(),
+		partyFull = groupFull(),
 		blocked = ns.db.blocked[Util.NameKey(sender)] == true,
 	}
 	local decision = owner:Evaluate(sender, msg.id, ctx)

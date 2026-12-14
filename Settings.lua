@@ -15,6 +15,11 @@ local OPTIONS = {
 		tooltip = "Invite players who request your station, within the anti-spam limits.",
 	},
 	{
+		key = "raidWhenFull",
+		name = "Convert to a raid when my party is full",
+		tooltip = "Lets more than 5 players use your station. The group goes back to a party when 5 or fewer remain.",
+	},
+	{
 		key = "autoAccept",
 		name = "Auto-accept the invite I asked for",
 		tooltip = "Accept a group invite from a station owner you asked for an invite.",
