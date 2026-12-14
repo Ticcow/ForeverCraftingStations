@@ -1,7 +1,7 @@
 -- Invite: asks station owners for a party invite and answers such requests.
 -- WoW-facing. The pure state machines live in InviteMachine.lua; this file
 -- wires them to addon whispers ("R" and "S"), party invites and toasts.
-local _, ns = ...
+local addonName, ns = ...
 
 local Util = ns.Util
 
@@ -216,5 +216,137 @@ ns:RegisterEvent("GROUP_LEFT", function()
 end)
 
 -- Owner side -------------------------------------------------------------------
--- Added in a later PR: handles incoming "R" requests (ns.InviteMachine.NewOwner),
--- auto-invites or asks the owner with a toast, and replies with "S" codes.
+-- Answers "R" requests for the player's own station: auto-invites, or asks the
+-- player with a toast, or replies with a status code ("S").
+
+local owner = ns.InviteMachine.NewOwner({ now = GetTime, nameKey = Util.NameKey })
+
+local TOAST_TIMEOUT = 30 -- seconds the "wants to join" toast stays up
+local BLOCKED_GRACE = 5 -- seconds after an auto-invite in which a block is attributed to it
+
+local autoInviteBlocked = false -- set for the session once the game blocks InviteUnit
+local lastAutoInvite -- { name, stationId, at } of the last auto-invite, for the block fallback
+
+local function stationNameById(stationId)
+	local def = ns.Data.Get(stationId)
+	return def and def.name or tostring(stationId)
+end
+
+local function stationIcon(stationId)
+	local def = ns.Data.Get(stationId)
+	if def and def.itemID and C_Item and C_Item.GetItemIconByID then
+		return C_Item.GetItemIconByID(def.itemID)
+	end
+	return nil
+end
+
+-- The id of the player's own station while it is live, or nil.
+local function liveStationId()
+	local mine = ns.charDB and ns.charDB.myStation
+	if mine and (mine.expiresAt or 0) > GetServerTime() then
+		return mine.id
+	end
+	return nil
+end
+
+-- CanGroupInvite may be missing or conservative; leaders, assistants and
+-- ungrouped players can always invite.
+local function canInvite()
+	if CanGroupInvite and CanGroupInvite() then
+		return true
+	end
+	return not IsInGroup() or UnitIsGroupLeader("player") or UnitIsGroupAssistant("player")
+end
+
+local function partyFull()
+	return IsInGroup() and not IsInRaid() and GetNumGroupMembers() >= 5
+end
+
+local function sendInvite(name)
+	if C_PartyInfo and C_PartyInfo.InviteUnit then
+		return pcall(C_PartyInfo.InviteUnit, name)
+	end
+	return pcall(InviteUnit, name)
+end
+
+local function doInvite(name, stationId)
+	local ok, err = sendInvite(name)
+	if not ok then
+		ns:Log("InviteUnit(%s) failed: %s", name, tostring(err))
+	end
+	owner:RecordInvite(name)
+	ns.Comm:Whisper(name, { type = "S", code = "invited" })
+	ns:Print(("Invited %s to use your %s."):format(name, stationNameById(stationId)))
+end
+
+-- Asks the player whether to invite the requester.
+local function showRequestToast(name, stationId)
+	local station = stationNameById(stationId)
+	ns.Toast:Show({
+		title = ("%s wants to join"):format(name),
+		text = ("%s asked to use your %s. Invite them to your group?"):format(name, station),
+		icon = stationIcon(stationId),
+		buttons = {
+			{
+				text = "Invite",
+				onClick = function()
+					doInvite(name, stationId)
+				end,
+			},
+			{
+				text = "Decline",
+				onClick = function()
+					ns.Comm:Whisper(name, { type = "S", code = "declined" })
+				end,
+			},
+		},
+		timeout = TOAST_TIMEOUT,
+		sound = ns.db.settings.alertSound and SOUNDKIT and SOUNDKIT.READY_CHECK or nil,
+	})
+end
+
+ns:RegisterEvent("FCS_MESSAGE", function(sender, msg)
+	if msg.type ~= "R" then
+		return
+	end
+	local ctx = {
+		myStationId = liveStationId(),
+		autoInvite = ns.db.settings.autoInvite and not autoInviteBlocked,
+		inInstance = (IsInInstance()) and true or false,
+		canInvite = canInvite(),
+		partyFull = partyFull(),
+		blocked = ns.db.blocked[Util.NameKey(sender)] == true,
+	}
+	local decision = owner:Evaluate(sender, msg.id, ctx)
+	if decision == "ignore" then
+		return
+	elseif decision == "invite" then
+		lastAutoInvite = { name = sender, stationId = msg.id, at = GetTime() }
+		doInvite(sender, msg.id)
+	elseif decision == "toast" then
+		showRequestToast(sender, msg.id)
+	else
+		ns.Comm:Whisper(sender, { type = "S", code = decision })
+		ns:Log("Request from %s for %s: %s", sender, tostring(msg.id), decision)
+	end
+end)
+
+-- The game may require a hardware click for InviteUnit. When it blocks our
+-- auto-invite, switch to toasts for the session and re-offer the last request.
+local function onActionBlocked(blockedAddon, functionName)
+	if blockedAddon ~= addonName or type(functionName) ~= "string" or not functionName:find("InviteUnit") then
+		return
+	end
+	if not autoInviteBlocked then
+		autoInviteBlocked = true
+		ns:Print("The game requires a click to invite. Requests will show an Invite button instead.")
+	end
+	local last = lastAutoInvite
+	lastAutoInvite = nil
+	if last and GetTime() - last.at < BLOCKED_GRACE then
+		showRequestToast(last.name, last.stationId)
+	end
+end
+
+ns:RegisterEvent("ADDON_ACTION_BLOCKED", onActionBlocked)
+ns:RegisterEvent("ADDON_ACTION_FORBIDDEN", onActionBlocked)

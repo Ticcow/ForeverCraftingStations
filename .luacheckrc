@@ -22,6 +22,7 @@ read_globals = {
 	-- WoW API
 	"AcceptGroup",
 	"C_AddOns",
+	"CanGroupInvite",
 	"C_ChatInfo",
 	"C_Container",
 	"C_Item",
@@ -42,6 +43,7 @@ read_globals = {
 	"FauxScrollFrame_Update",
 	"GameTooltip",
 	"GetChannelName",
+	"GetNumGroupMembers",
 	"geterrorhandler",
 	"GetPlayerInfoByGUID",
 	"GetProfessionInfo",
@@ -50,8 +52,10 @@ read_globals = {
 	"GetSubZoneText",
 	"GetTime",
 	"HBD_PINS_WORLDMAP_SHOW_PARENT",
+	"InviteUnit",
 	"IsInGroup",
 	"IsInInstance",
+	"IsInRaid",
 	"issecretvalue",
 	"IsInGroup",
 	"IsShiftKeyDown",
@@ -71,6 +75,8 @@ read_globals = {
 	"UIParent",
 	"UISpecialFrames",
 	"UnitFactionGroup",
+	"UnitIsGroupAssistant",
+	"UnitIsGroupLeader",
 	"UnitName",
 }
 
