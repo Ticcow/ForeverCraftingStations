@@ -70,7 +70,8 @@ read_globals = {
 	"MapCanvasDataProviderMixin",
 	"MapCanvasPinMixin",
 	"Mixin",
-	"WorldMapFrame",
+	-- WorldMapPins registers its pin pool the way HereBeDragons does.
+	WorldMapFrame = { other_fields = true, fields = { pinPools = { read_only = false, other_fields = true } } },
 	"NUM_BAG_SLOTS",
 	"NUM_CHAT_WINDOWS",
 	"PlaySound",
