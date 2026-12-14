@@ -60,6 +60,9 @@ function ns:Print(message)
 	DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99Crafting Stations|r: " .. tostring(message))
 end
 
+-- Debug log line. A no-op unless Debug.lua (debug builds only) replaces it.
+function ns:Log() end
+
 -- Event bus --------------------------------------------------------------
 -- WoW events and internal messages share one dispatcher. Internal message
 -- names start with "FCS_" and are never registered with the game.
