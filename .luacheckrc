@@ -53,6 +53,7 @@ read_globals = {
 	"IsInGroup",
 	"IsInInstance",
 	"issecretvalue",
+	"IsInGroup",
 	"IsShiftKeyDown",
 	"JoinChannelByName",
 	"JoinTemporaryChannel",
