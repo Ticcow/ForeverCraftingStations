@@ -84,19 +84,7 @@ function Detect:Clear(silent)
 end
 
 local function playerPosition()
-	local HBD = LibStub("HereBeDragons-2.0", true)
-	if HBD then
-		local x, y, mapID = HBD:GetPlayerZonePosition()
-		if x and y and mapID then
-			return x, y, mapID
-		end
-	end
-	local mapID = C_Map.GetBestMapForUnit("player")
-	local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
-	if pos then
-		local x, y = pos:GetXY()
-		return x, y, mapID
-	end
+	return ns.PlayerZonePosition()
 end
 
 -- The "A" message announcing a station.

@@ -9,7 +9,9 @@ ns.Comm = Comm
 
 local SEND_INTERVAL = 0.25 -- seconds between two sends
 local QUEUE_CAP = 50 -- oldest message is dropped beyond this
-local BROADCAST_TTL = 30 -- seconds a broadcast may wait for the channel
+local BROADCAST_TTL = 120 -- seconds a broadcast may wait for the channel (longer than a slow join)
+local THROTTLE_BACKOFF = 1.5 -- seconds to wait after the server throttles us
+local MAX_RETRIES = 5 -- throttled sends of one message before it is dropped
 local JOIN_POLL = 2 -- seconds between checks for the world channels
 local JOIN_TIMEOUT = 30 -- join anyway after this many seconds
 
@@ -89,12 +91,24 @@ end
 
 -- Send queue ---------------------------------------------------------------
 
+-- Throttle results: the message was not sent and can be retried later.
+local RESULTS = Enum and Enum.SendAddonMessageResult or {}
+local THROTTLED = {}
+for _, key in ipairs({ "AddonMessageThrottle", "ChannelThrottle" }) do
+	if RESULTS[key] then
+		THROTTLED[RESULTS[key]] = true
+	end
+end
+
+-- Send one message. Returns false when the server throttled it.
 local function sendNow(item)
 	local target = item.chatType == "CHANNEL" and channelNumber or item.target
 	local result = C_ChatInfo.SendAddonMessage(Protocol.PREFIX, item.text, item.chatType, target)
-	if not (result == nil or result == true or result == RESULT_SUCCESS) then
-		ns:Log("comm: send %s to %s failed (%s)", item.text, tostring(target), tostring(result))
+	if result == nil or result == true or result == RESULT_SUCCESS then
+		return true
 	end
+	ns:Log("comm: send %s to %s failed (%s)", item.text, tostring(target), tostring(result))
+	return not THROTTLED[result]
 end
 
 -- Remove and return the oldest sendable message. Whispers always go out;
@@ -124,8 +138,16 @@ local function drain()
 		draining = false
 		return
 	end
-	sendNow(item)
-	C_Timer.After(SEND_INTERVAL, drain)
+	if sendNow(item) then
+		C_Timer.After(SEND_INTERVAL, drain)
+		return
+	end
+	-- Throttled: put it back at the front and slow down.
+	item.retries = (item.retries or 0) + 1
+	if item.retries <= MAX_RETRIES then
+		table.insert(queue, 1, item)
+	end
+	C_Timer.After(THROTTLE_BACKOFF, drain)
 end
 
 function startDrain()
@@ -384,19 +406,8 @@ end)
 -- /fcs sim [n]: inject n fake announcements around the player through process(),
 -- bypassing only the own-sender and channel checks.
 local function playerPosition()
-	local hbd = LibStub and LibStub("HereBeDragons-2.0", true)
-	if hbd then
-		local x, y, mapID = hbd:GetPlayerZonePosition()
-		if mapID then
-			return mapID, x or 0.5, y or 0.5
-		end
-	end
-	local mapID = C_Map.GetBestMapForUnit("player")
-	local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
-	if pos then
-		return mapID, pos:GetXY()
-	end
-	return mapID, 0.5, 0.5
+	local x, y, mapID = ns.PlayerZonePosition()
+	return mapID, x or 0.5, y or 0.5
 end
 
 ns:RegisterSlash("sim", "simulate n station announcements nearby (debug)", function(rest)

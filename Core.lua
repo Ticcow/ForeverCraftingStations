@@ -63,6 +63,61 @@ function ns:Print(message)
 	DEFAULT_CHAT_FRAME:AddMessage("|cff33ff99Crafting Stations|r: " .. tostring(message))
 end
 
+-- Zone maps -------------------------------------------------------------------
+-- Stations are always shared on zone-level maps, so caves and sub-maps
+-- (Dungeon, Micro, Orphan map types) are translated up to their zone.
+
+local ZONE_MAP_TYPE = (Enum and Enum.UIMapType and Enum.UIMapType.Zone) or 3
+
+-- The zone map containing mapID, or nil when mapID is above zone level.
+function ns.ZoneMapID(mapID)
+	for _ = 1, 10 do
+		local info = mapID and C_Map.GetMapInfo(mapID)
+		if not info or (info.mapType or 0) < ZONE_MAP_TYPE then
+			return nil
+		elseif info.mapType == ZONE_MAP_TYPE then
+			return mapID
+		end
+		mapID = info.parentMapID
+	end
+	return nil
+end
+
+-- The player's zone map ID.
+function ns.PlayerZoneMapID()
+	return ns.ZoneMapID(C_Map.GetBestMapForUnit("player"))
+end
+
+-- The player's position on their zone map: x, y, zoneMapID, or nil.
+function ns.PlayerZonePosition()
+	local HBD = LibStub("HereBeDragons-2.0", true)
+	local x, y, mapID
+	if HBD then
+		x, y, mapID = HBD:GetPlayerZonePosition()
+	end
+	if not (x and y and mapID) then
+		mapID = C_Map.GetBestMapForUnit("player")
+		local pos = mapID and C_Map.GetPlayerMapPosition(mapID, "player")
+		if pos then
+			x, y = pos:GetXY()
+		end
+	end
+	local zone = ns.ZoneMapID(mapID)
+	if not (x and y and zone) then
+		return nil
+	end
+	if zone ~= mapID then
+		if not HBD then
+			return nil
+		end
+		x, y = HBD:TranslateZoneCoordinates(x, y, mapID, zone)
+		if not (x and y) then
+			return nil
+		end
+	end
+	return x, y, zone
+end
+
 -- Debug log line. A no-op unless Debug.lua (debug builds only) replaces it.
 function ns:Log() end
 

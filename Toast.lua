@@ -183,7 +183,7 @@ local function shouldAlert(entry)
 	local settings = ns.db.settings
 	return settings.alerts
 		and ns.db.watch[entry.id]
-		and entry.mapID == C_Map.GetBestMapForUnit("player")
+		and entry.mapID == ns.PlayerZoneMapID()
 		and not ns.Util.SameName(entry.owner, UnitName("player"))
 end
 

@@ -115,7 +115,7 @@ local function collect()
 		for key, value in pairs(Board.filter) do
 			query[key] = value
 		end
-		query.mapID = C_Map.GetBestMapForUnit("player")
+		query.mapID = ns.PlayerZoneMapID()
 		for _, entry in ipairs(ns.stations:Query(query)) do
 			-- Skip our own echo and anything that expired since the last prune.
 			if entry.expiresAt > now and not (own and ns.Util.SameName(entry.owner, own.owner)) then
