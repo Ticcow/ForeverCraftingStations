@@ -403,36 +403,135 @@ ns:RegisterEvent("CHAT_MSG_SYSTEM", function(text)
 end)
 
 --@debug@
--- /fcs sim [n]: inject n fake announcements around the player through process(),
--- bypassing only the own-sender and channel checks.
-local function playerPosition()
-	local x, y, mapID = ns.PlayerZonePosition()
-	return mapID, x or 0.5, y or 0.5
+-- /fcs sim [n | clear]: inject n fake announcements (default 40) through process(),
+-- bypassing only the own-sender and channel checks. Stations are spread over every
+-- zone in the world, with a crowded spot next to the player and a few elsewhere so
+-- map and minimap grouping can be seen. "clear" removes them again.
+local SIM_PREFIX = "Simtest"
+local simCount = 0
+
+local function zoneMaps()
+	local zones, seen = {}, {}
+	local function addZonesOf(mapID)
+		local children = C_Map.GetMapChildrenInfo and C_Map.GetMapChildrenInfo(mapID, Enum.UIMapType.Zone, true)
+		for _, info in ipairs(children or {}) do
+			if not seen[info.mapID] and ns.ZoneMapID(info.mapID) == info.mapID then
+				seen[info.mapID] = true
+				zones[#zones + 1] = info.mapID
+			end
+		end
+	end
+	local continents = C_Map.GetMapChildrenInfo and C_Map.GetMapChildrenInfo(947, Enum.UIMapType.Continent)
+	for _, info in ipairs(continents or {}) do
+		addZonesOf(info.mapID)
+	end
+	-- Without an Azeroth map, use the player's own continent.
+	if #zones == 0 then
+		local mapID = C_Map.GetBestMapForUnit("player")
+		local info = mapID and C_Map.GetMapInfo(mapID)
+		while info and info.mapType and info.mapType > Enum.UIMapType.Continent do
+			info = C_Map.GetMapInfo(info.parentMapID)
+		end
+		if info then
+			addZonesOf(info.mapID)
+		end
+	end
+	return zones
 end
 
-ns:RegisterSlash("sim", "simulate n station announcements nearby (debug)", function(rest)
-	local n = math.max(1, math.min(20, tonumber(rest) or 3))
-	local mapID, px, py = playerPosition()
-	if not mapID then
-		ns:Print("sim: no player map")
+-- One map unit per yard on mapID, for placing stations a set distance apart.
+local function unitsPerYard(mapID)
+	local HBD = LibStub("HereBeDragons-2.0", true)
+	local width = HBD and HBD:GetZoneSize(mapID)
+	return (width and width > 0) and 1 / width or 0.0002
+end
+
+-- Station types to simulate: the starred ones, so they all show on the map.
+local function simTypes()
+	local types = {}
+	for _, def in ipairs(Data.STATIONS) do
+		if ns.db.watch[def.id] or ns.db.settings.showAllOnMap then
+			types[#types + 1] = def
+		end
+	end
+	return #types > 0 and types or Data.STATIONS
+end
+
+local function clamp(v)
+	return math.max(0.02, math.min(0.98, v))
+end
+
+local function simAnnounce(def, mapID, x, y)
+	simCount = simCount + 1
+	local info = C_Map.GetMapInfo(mapID)
+	local text = Protocol.Encode({
+		type = "A",
+		id = def.id,
+		mapID = mapID,
+		x = clamp(x),
+		y = clamp(y),
+		expiresAt = GetServerTime() + math.random(120, 900),
+		subzone = info and info.name or "Simulated",
+	})
+	process(SIM_PREFIX .. simCount, text, "CHANNEL")
+end
+
+local function simClear()
+	local removed = 0
+	for _, entry in ipairs(ns.stations:Query({})) do
+		if tostring(entry.owner):find("^" .. SIM_PREFIX) then
+			ns.stations:Remove(entry.owner)
+			removed = removed + 1
+		end
+	end
+	simCount = 0
+	ns:Print(("sim: removed %d simulated stations"):format(removed))
+end
+
+ns:RegisterSlash("sim", "simulate n stations around the world, or 'clear' (debug)", function(rest)
+	if Util.Trim(rest) == "clear" then
+		simClear()
 		return
 	end
-	local clamp = function(v)
-		return math.max(0, math.min(1, v))
+	local n = math.max(1, math.min(150, tonumber(rest) or 40))
+	local zones = zoneMaps()
+	local px, py, here = ns.PlayerZonePosition()
+	if #zones == 0 and not here then
+		ns:Print("sim: no zone maps found")
+		return
 	end
-	for i = 1, n do
-		local def = Data.STATIONS[math.random(#Data.STATIONS)]
-		local text = Protocol.Encode({
-			type = "A",
-			id = def.id,
-			mapID = mapID,
-			x = clamp(px + (math.random() - 0.5) * 0.04),
-			y = clamp(py + (math.random() - 0.5) * 0.04),
-			expiresAt = GetServerTime() + math.random(120, 900),
-			subzone = "Simulated",
-		})
-		process("Simtest" .. i, text, "CHANNEL")
+	local types = simTypes()
+	local function pick()
+		return types[math.random(#types)]
 	end
-	ns:Print(("sim: injected %d announcements on map %d"):format(n, mapID))
+	-- A crowded spot: count stations within about 150 yards of x, y.
+	local function crowd(mapID, x, y, count)
+		local spread = 150 * unitsPerYard(mapID)
+		for _ = 1, count do
+			simAnnounce(pick(), mapID, x + (math.random() - 0.5) * 2 * spread, y + (math.random() - 0.5) * 2 * spread)
+		end
+		return count
+	end
+
+	local placed = 0
+	if here then
+		placed = placed + crowd(here, px, py, math.min(n, 6))
+	end
+	for _ = 1, 3 do
+		if placed < n and #zones > 0 then
+			local zone = zones[math.random(#zones)]
+			placed = placed + crowd(zone, 0.3 + math.random() * 0.4, 0.3 + math.random() * 0.4, math.min(n - placed, 5))
+		end
+	end
+	while placed < n and #zones > 0 do
+		simAnnounce(pick(), zones[math.random(#zones)], 0.15 + math.random() * 0.7, 0.15 + math.random() * 0.7)
+		placed = placed + 1
+	end
+	ns:Print(
+		("sim: %d stations over %d zones (crowds near you and in 3 other zones). /fcs sim clear removes them."):format(
+			placed,
+			#zones
+		)
+	)
 end)
 --@end-debug@
