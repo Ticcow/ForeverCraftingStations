@@ -372,6 +372,7 @@ local function doInvite(name, stationId)
 	end
 	owner:RecordInvite(name)
 	pendingInvites[Util.NameKey(name)] = GetTime()
+	ns:Fire("FCS_INVITED", name, stationId)
 	ns.Comm:Whisper(name, { type = "S", code = "invited" })
 	ns:Print(("Invited %s to use your %s."):format(name, stationNameById(stationId)))
 end

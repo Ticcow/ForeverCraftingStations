@@ -28,9 +28,10 @@ Protocol.STATUS = {
 local EXPIRY_SLACK = 60
 local COORD_SCALE = 10000
 local COORD_MAX = COORD_SCALE - 1
+Protocol.THANKS_MAX = 99999
 
 -- Exact field count per message type, version and type included.
-local FIELD_COUNT = { A = 8, X = 3, Q = 2, R = 3, S = 3 }
+local FIELD_COUNT = { A = 9, X = 3, Q = 2, R = 3, S = 3, T = 3 }
 
 -- 0..1 -> integer 0..9999, rounded to nearest and clamped.
 local function encodeCoord(v)
@@ -67,8 +68,9 @@ function Protocol.Encode(msg)
 		fields[5] = tostring(encodeCoord(msg.x))
 		fields[6] = tostring(encodeCoord(msg.y))
 		fields[7] = tostring(math.floor(msg.expiresAt))
-		fields[8] = Util.Sanitize(msg.subzone, Protocol.SUBZONE_MAX)
-	elseif kind == "X" or kind == "R" then
+		fields[8] = tostring(math.max(0, math.min(Protocol.THANKS_MAX, math.floor(tonumber(msg.thanks) or 0))))
+		fields[9] = Util.Sanitize(msg.subzone, Protocol.SUBZONE_MAX)
+	elseif kind == "X" or kind == "R" or kind == "T" then
 		fields[3] = tostring(msg.id)
 	elseif kind == "S" then
 		fields[3] = tostring(msg.code)
@@ -100,6 +102,10 @@ local function decodeAnnounce(f, opts)
 	if not expiresAt or expiresAt < now or expiresAt > now + def.ttl + EXPIRY_SLACK then
 		return nil, "expiresAt"
 	end
+	local thanks = parseInt(f[8])
+	if not thanks or thanks < 0 or thanks > Protocol.THANKS_MAX then
+		return nil, "thanks"
+	end
 	return {
 		type = "A",
 		id = def.id,
@@ -107,7 +113,8 @@ local function decodeAnnounce(f, opts)
 		x = x / COORD_SCALE,
 		y = y / COORD_SCALE,
 		expiresAt = expiresAt,
-		subzone = Util.Sanitize(f[8], Protocol.SUBZONE_MAX),
+		thanks = thanks,
+		subzone = Util.Sanitize(f[9], Protocol.SUBZONE_MAX),
 	}
 end
 
@@ -145,7 +152,7 @@ function Protocol.Decode(text, opts)
 		end
 		return { type = "S", code = f[3] }
 	end
-	-- "X" and "R" carry only a station id.
+	-- "X", "R" and "T" carry only a station id.
 	local def = Data.Get(f[3])
 	if not def then
 		return nil, "id"

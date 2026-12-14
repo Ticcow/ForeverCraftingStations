@@ -12,11 +12,11 @@ local DEFAULT_CAP = 300
 
 -- Message fields copied into an entry. A re-announce that matches on all of
 -- them (and the owner's display name) changes nothing.
-local FIELDS = { "id", "mapID", "x", "y", "expiresAt", "subzone" }
+local FIELDS = { "id", "mapID", "x", "y", "expiresAt", "thanks", "subzone" }
 
 -- Fields written to saved variables by Serialize. ownerKey and updatedAt are
 -- rebuilt by Upsert on Load.
-local SAVED_FIELDS = { "owner", "id", "mapID", "x", "y", "expiresAt", "subzone" }
+local SAVED_FIELDS = { "owner", "id", "mapID", "x", "y", "expiresAt", "thanks", "subzone" }
 
 local Store = {}
 Store.__index = Store

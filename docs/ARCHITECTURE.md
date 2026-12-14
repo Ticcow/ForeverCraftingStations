@@ -41,7 +41,7 @@ The client is Interface 16001 with the Mainline (retail 12.x) API, including sec
 ### Protocol (pure)
 
 - `Protocol.PREFIX = "FCStations"`, `Protocol.VERSION = 1`.
-- Messages are tables: `{ type = "A", id, mapID, x, y, expiresAt, subzone }`, `{ type = "X", id }`, `{ type = "Q" }`, `{ type = "R", id }`, `{ type = "S", code }`.
+- Messages are tables: `{ type = "A", id, mapID, x, y, expiresAt, thanks, subzone }`, `{ type = "X", id }`, `{ type = "Q" }`, `{ type = "R", id }`, `{ type = "S", code }`, `{ type = "T", id }`.
   `x` and `y` are 0..1 and travel as integers 0..9999.
 - `Protocol.Encode(msg)` returns a string of at most 255 bytes.
 - `Protocol.Decode(text, opts)` returns `msg` or `nil, reason`.
@@ -76,11 +76,12 @@ Fields are separated by `|`, and the first field is the protocol version.
 
 | Message | Channel | Meaning |
 |---|---|---|
-| `1\|A\|id\|mapID\|x\|y\|expiresAt\|subzone` | faction channel, or whisper reply to `Q` | Station placed |
+| `1\|A\|id\|mapID\|x\|y\|expiresAt\|thanks\|subzone` | faction channel, or whisper reply to `Q` | Station placed; `thanks` is the owner's thanks count (0-99999) |
 | `1\|X\|id` | faction channel | Station removed |
 | `1\|Q` | faction channel | Asks owners to whisper their live station |
 | `1\|R\|id` | whisper | Invite request |
 | `1\|S\|code` | whisper | Reply to a request |
+| `1\|T\|id` | whisper | Thanks from a player the owner invited to station `id` |
 
 The owner of a station is always the sender name supplied by the game, never a field in the message.
 
@@ -97,6 +98,7 @@ These shared objects and messages connect the WoW-facing modules.
 - `Detect.lua` owns the player's own station in `ns.charDB.myStation` (`{ id, mapID, x, y, expiresAt, subzone }`) and fires `FCS_MY_STATION_CHANGED` when it is set or cleared.
 - `ns.db.watch` is the watch list (`[stationId] = true`). Whoever changes it fires `FCS_WATCH_CHANGED`.
 - `ns.MapPins.SetWaypoint(entry)` sets and super-tracks a waypoint to a registry entry (used by pins and the board).
+- `Invite.lua` fires `FCS_INVITED(name, stationId)` when the owner invites a requester; `Thanks.lua` only counts thanks from those players.
 - `ns.Invite:Request(entry)` asks the entry's owner for an invite. `Invite.lua` fires `FCS_INVITE_STATE(state, entry)` so the board can show progress.
 - `ns.Toast:Show{ title, text, icon, buttons = { { text, onClick } }, timeout, sound, onUnanswered }` shows the shared toast. `onUnanswered` runs when it times out or is closed without a button click.
 - `FCS_TOGGLE_BOARD` opens or closes the Station Board.

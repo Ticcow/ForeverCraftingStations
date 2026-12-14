@@ -279,6 +279,7 @@ local function answerQuery(sender)
 		x = mine.x,
 		y = mine.y,
 		expiresAt = mine.expiresAt,
+		thanks = ns.charDB.thanks,
 		subzone = mine.subzone,
 	})
 end

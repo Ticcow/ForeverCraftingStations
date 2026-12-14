@@ -17,6 +17,7 @@ describe("Protocol", function()
 			x = 0.4231,
 			y = 0.6578,
 			expiresAt = NOW + 900,
+			thanks = 0,
 			subzone = "Goldshire",
 		}
 		for k, v in pairs(overrides or {}) do
@@ -34,11 +35,12 @@ describe("Protocol", function()
 	describe("round trips", function()
 		it("encodes and decodes every message type", function()
 			local cases = {
-				{ announce(), "1|A|tanning_rack|1429|4231|6578|1000900|Goldshire" },
+				{ announce(), "1|A|tanning_rack|1429|4231|6578|1000900|0|Goldshire" },
 				{ { type = "X", id = "loom" }, "1|X|loom" },
 				{ { type = "Q" }, "1|Q" },
 				{ { type = "R", id = "anvil" }, "1|R|anvil" },
 				{ { type = "S", code = "not_leader" }, "1|S|not_leader" },
+				{ { type = "T", id = "loom" }, "1|T|loom" },
 			}
 			for _, case in ipairs(cases) do
 				local text = Protocol.Encode(case[1])
@@ -51,13 +53,13 @@ describe("Protocol", function()
 			local msg = announce()
 			msg.subzone = nil
 			local text = Protocol.Encode(msg)
-			assert.are.equal("1|A|tanning_rack|1429|4231|6578|1000900|", text)
+			assert.are.equal("1|A|tanning_rack|1429|4231|6578|1000900|0|", text)
 			assert.are.equal("", Protocol.Decode(text, opts).subzone)
 		end)
 
 		it("strips escape sequences from the subzone so it stays one field", function()
 			local text = Protocol.Encode(announce({ subzone = "|cffff0000Red|r Hill|Hh" }))
-			assert.are.equal("1|A|tanning_rack|1429|4231|6578|1000900|cffff0000Redr HillHh", text)
+			assert.are.equal("1|A|tanning_rack|1429|4231|6578|1000900|0|cffff0000Redr HillHh", text)
 			assert.are.equal("cffff0000Redr HillHh", Protocol.Decode(text, opts).subzone)
 		end)
 
@@ -103,14 +105,14 @@ describe("Protocol", function()
 			rejects("2|Q", "version")
 			rejects("1|Z", "type")
 			rejects("1|A", "fields")
-			rejects(base .. "1000900", "fields")
-			rejects(base .. "1000900|Goldshire|extra", "fields")
+			rejects(base .. "1000900|0", "fields")
+			rejects(base .. "1000900|0|Goldshire|extra", "fields")
 			rejects("1|Q|", "fields")
 			rejects("1|X", "fields")
 		end)
 
 		it("rejects unknown station ids", function()
-			rejects("1|A|teleporter|1429|4231|6578|1000900|", "id")
+			rejects("1|A|teleporter|1429|4231|6578|1000900|0|", "id")
 			rejects("1|X|Tanning_Rack", "id")
 			rejects("1|R|", "id")
 		end)
@@ -118,7 +120,7 @@ describe("Protocol", function()
 		it("rejects bad map IDs", function()
 			local bad = { "0", "-1", "1.5", "abc", "", "0x10", "1e3", " 14", "123456789012" }
 			for _, mapID in ipairs(bad) do
-				rejects("1|A|tanning_rack|" .. mapID .. "|4231|6578|1000900|", "mapID")
+				rejects("1|A|tanning_rack|" .. mapID .. "|4231|6578|1000900|0|", "mapID")
 			end
 		end)
 
@@ -126,22 +128,35 @@ describe("Protocol", function()
 			local function isZoneMap(mapID)
 				return mapID == 1429
 			end
-			rejects("1|A|tanning_rack|947|4231|6578|1000900|", "zone", { now = NOW, isZoneMap = isZoneMap })
-			assert.truthy(Protocol.Decode(base .. "1000900|", { now = NOW, isZoneMap = isZoneMap }))
+			rejects("1|A|tanning_rack|947|4231|6578|1000900|0|", "zone", { now = NOW, isZoneMap = isZoneMap })
+			assert.truthy(Protocol.Decode(base .. "1000900|0|", { now = NOW, isZoneMap = isZoneMap }))
 		end)
 
 		it("rejects out-of-range coordinates", function()
-			rejects("1|A|tanning_rack|1429|10000|6578|1000900|", "coords")
-			rejects("1|A|tanning_rack|1429|4231|-1|1000900|", "coords")
-			rejects("1|A|tanning_rack|1429|42.5|6578|1000900|", "coords")
+			rejects("1|A|tanning_rack|1429|10000|6578|1000900|0|", "coords")
+			rejects("1|A|tanning_rack|1429|4231|-1|1000900|0|", "coords")
+			rejects("1|A|tanning_rack|1429|42.5|6578|1000900|0|", "coords")
 		end)
 
 		it("rejects expiry times in the past or too far ahead", function()
-			rejects(base .. (NOW - 1) .. "|", "expiresAt")
-			rejects(base .. (NOW + 900 + 61) .. "|", "expiresAt")
-			rejects(base .. "soon|", "expiresAt")
-			assert.truthy(Protocol.Decode(base .. NOW .. "|", opts))
-			assert.truthy(Protocol.Decode(base .. (NOW + 960) .. "|", opts))
+			rejects(base .. (NOW - 1) .. "|0|", "expiresAt")
+			rejects(base .. (NOW + 900 + 61) .. "|0|", "expiresAt")
+			rejects(base .. "soon|0|", "expiresAt")
+			assert.truthy(Protocol.Decode(base .. NOW .. "|0|", opts))
+			assert.truthy(Protocol.Decode(base .. (NOW + 960) .. "|0|", opts))
+		end)
+
+		it("rejects bad thanks counts", function()
+			rejects(base .. "1000900|-1|", "thanks")
+			rejects(base .. "1000900|100000|", "thanks")
+			rejects(base .. "1000900|lots|", "thanks")
+			rejects(base .. "1000900||", "thanks")
+			assert.are.equal(99999, Protocol.Decode(base .. "1000900|99999|", opts).thanks)
+		end)
+
+		it("rejects thanks for unknown stations", function()
+			rejects("1|T|teleporter", "id")
+			rejects("1|T", "fields")
 		end)
 
 		it("rejects unknown status codes", function()
@@ -150,7 +165,7 @@ describe("Protocol", function()
 		end)
 
 		it("strips control characters from a decoded subzone", function()
-			local msg = Protocol.Decode(base .. "1000900|Gold\27shire\n", opts)
+			local msg = Protocol.Decode(base .. "1000900|0|Gold\27shire\n", opts)
 			assert.are.equal("Goldshire", msg.subzone)
 		end)
 	end)

@@ -34,4 +34,5 @@ WorldMapPins.lua
 Toast.lua
 Board.lua
 Invite.lua
+Thanks.lua
 Settings.lua

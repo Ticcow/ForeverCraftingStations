@@ -93,6 +93,7 @@ local function announcement(station)
 	for key, value in pairs(station) do
 		msg[key] = value
 	end
+	msg.thanks = ns.charDB.thanks
 	return msg
 end
 

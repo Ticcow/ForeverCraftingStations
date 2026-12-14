@@ -30,6 +30,7 @@ ns.DEFAULT_SETTINGS = ACCOUNT_DEFAULTS.settings
 
 local CHAR_DEFAULTS = {
 	schema = SCHEMA,
+	thanks = 0, -- thanks received for my stations, shared in announcements
 	myStation = nil, -- { id, mapID, x, y, expiresAt, subzone }
 	cache = {}, -- remote stations persisted across /reload
 	log = {}, -- debug ring buffer
