@@ -37,6 +37,11 @@ local OPTIONS = {
 			.. " A station you set a waypoint to always shows.",
 	},
 	{
+		key = "showTier1",
+		name = "Show Tier 1 camp buffs",
+		tooltip = "Also list and pin tier 1 camp objects such as the Mana Well, Camp Tent and Faction Banner.",
+	},
+	{
 		key = "minimapButton",
 		name = "Show the minimap button",
 		tooltip = "A button on the minimap edge: left-click opens the Station Board, right-click the settings.",
@@ -67,7 +72,13 @@ local function notify(key)
 	end
 	known[key] = value
 	ns:Fire("FCS_SETTINGS_CHANGED", key)
-	if (key == "mapPins" or key == "minimapPins" or key == "showAllOnMap") and ns.MapPins and ns.MapPins.Refresh then
+	if key == "showTier1" then
+		ns:Fire("FCS_STATIONS_CHANGED")
+	elseif
+		(key == "mapPins" or key == "minimapPins" or key == "showAllOnMap")
+		and ns.MapPins
+		and ns.MapPins.Refresh
+	then
 		ns.MapPins:Refresh()
 	end
 end

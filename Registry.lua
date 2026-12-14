@@ -188,6 +188,9 @@ local function matches(entry, filter, needle)
 	if filter.kind == "station" and not Data.IsStation(def) then
 		return false
 	end
+	if filter.minTier and not (def and def.tier >= filter.minTier) then
+		return false
+	end
 	if needle then
 		local name, profession
 		if def then
@@ -198,9 +201,9 @@ local function matches(entry, filter, needle)
 	return true
 end
 
--- Live entries matching filter = { text, ids, kind, mapID } (all optional), as
--- a new array. ids is a set keyed by station id; kind "station" keeps only
--- recipe-gating stations; text is a case-insensitive plain substring of the
+-- Live entries matching filter = { text, ids, kind, minTier, mapID } (all optional),
+-- as a new array. ids is a set keyed by station id; kind "station" keeps only
+-- recipe-gating stations; minTier drops objects of a lower tier; text is a case-insensitive plain substring of the
 -- station name, profession, subzone or owner (blank text matches all). Sorted
 -- with entries on filter.mapID first, then most time left, then by owner.
 -- Treat entries as read-only.

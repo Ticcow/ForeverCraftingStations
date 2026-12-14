@@ -8,7 +8,7 @@ local addonName, ns = ...
 local function counts()
 	local live, watched = 0, 0
 	if ns.stations and ns.stations.Query then
-		for _, entry in ipairs(ns.stations:Query({})) do
+		for _, entry in ipairs(ns.stations:Query({ minTier = ns.MinTier() })) do
 			live = live + 1
 			if ns.db.watch[entry.id] then
 				watched = watched + 1

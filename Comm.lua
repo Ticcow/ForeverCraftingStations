@@ -449,13 +449,16 @@ end
 
 -- Station types to simulate: the starred ones, so they all show on the map.
 local function simTypes()
-	local types = {}
+	local shown, picked = {}, {}
 	for _, def in ipairs(Data.STATIONS) do
-		if ns.db.watch[def.id] or ns.db.settings.showAllOnMap then
-			types[#types + 1] = def
+		if def.tier >= ns.MinTier() then
+			shown[#shown + 1] = def
+			if ns.db.watch[def.id] or ns.db.settings.showAllOnMap then
+				picked[#picked + 1] = def
+			end
 		end
 	end
-	return #types > 0 and types or Data.STATIONS
+	return #picked > 0 and picked or shown
 end
 
 local function clamp(v)

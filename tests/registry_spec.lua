@@ -189,6 +189,13 @@ describe("Registry", function()
 			assert.are.same({ "Bob", "Aria" }, owners({ kind = "station" }))
 		end)
 
+		it("filters out lower tiers", function()
+			reg:Upsert("Dee", announce("camp_tent", 700))
+			assert.are.same({ "Bob", "Dee", "Cid", "Aria" }, owners({ minTier = 1 }))
+			assert.are.same({ "Bob", "Cid", "Aria" }, owners({ minTier = 2 }))
+			assert.are.same({ "Bob", "Dee", "Cid", "Aria" }, owners({}))
+		end)
+
 		it("matches text case-insensitively against name, profession, subzone and owner", function()
 			assert.are.same({ "Aria" }, owners({ text = "LOOM" }))
 			assert.are.same({ "Bob" }, owners({ text = "blacksmith" }))

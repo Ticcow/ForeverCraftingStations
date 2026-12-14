@@ -7,8 +7,8 @@ describe("Data", function()
 		Data = helpers.load("Data.lua").Data
 	end)
 
-	it("defines 24 objects with unique ids and names", function()
-		assert.are.equal(24, #Data.STATIONS)
+	it("defines 35 objects with unique ids and names", function()
+		assert.are.equal(35, #Data.STATIONS)
 		local ids, names = {}, {}
 		for _, def in ipairs(Data.STATIONS) do
 			assert.is_nil(ids[def.id])
@@ -19,29 +19,36 @@ describe("Data", function()
 	end)
 
 	it("gives every object valid fields", function()
-		local kinds = { station = true, utility = true, unknown = true }
+		local kinds = { station = true, utility = true, buff = true, unknown = true }
 		for _, def in ipairs(Data.STATIONS) do
 			assert.truthy(def.id:find("^[a-z][a-z0-9_]*$"))
 			assert.are.equal("string", type(def.name))
 			assert.are.equal("string", type(def.profession))
-			assert.is_true(def.tier == 2 or def.tier == 3)
+			assert.is_true(def.tier == 1 or def.tier == 2 or def.tier == 3)
 			assert.are.equal("number", type(def.skill))
 			assert.is_true(kinds[def.kind])
-			assert.are.equal("number", type(def.itemID))
+			-- Only the First Aid Kit's item ID is not known yet.
+			assert.is_true(type(def.itemID) == "number" or def.id == "first_aid_kit")
 			assert.truthy(def.icon:find("^Interface\\Icons\\[%w_]+$"))
 			assert.are.equal(900, def.ttl)
 		end
 	end)
 
-	it("gives every profession exactly one tier 2 and one tier 3", function()
+	it("gives every profession one object per tier", function()
 		assert.are.equal(12, #Data.PROFESSIONS)
 		local known = {}
 		for _, profession in ipairs(Data.PROFESSIONS) do
 			known[profession] = true
+			-- Cooking's tier 1 object is the campfire itself, which is not tracked.
 			local defs = Data.ForProfession(profession)
-			assert.are.equal(2, #defs)
-			assert.are.equal(2, defs[1].tier)
-			assert.are.equal(3, defs[2].tier)
+			local tiers = {}
+			for i, def in ipairs(defs) do
+				tiers[i] = def.tier
+			end
+			assert.are.same(profession == "Cooking" and { 2, 3 } or { 1, 2, 3 }, tiers)
+			local crafting = Data.ForProfession(profession, 2)
+			assert.are.equal(2, #crafting)
+			assert.are.equal(2, crafting[1].tier)
 		end
 		for _, def in ipairs(Data.STATIONS) do
 			assert.is_true(known[def.profession])
@@ -51,9 +58,11 @@ describe("Data", function()
 	it("gives every object a distinct item ID", function()
 		local seen = {}
 		for _, def in ipairs(Data.STATIONS) do
-			assert.is_nil(seen[def.itemID])
-			seen[def.itemID] = true
-			assert.are.equal(def, Data.ByItem(def.itemID))
+			if def.itemID then
+				assert.is_nil(seen[def.itemID])
+				seen[def.itemID] = true
+				assert.are.equal(def, Data.ByItem(def.itemID))
+			end
 		end
 	end)
 

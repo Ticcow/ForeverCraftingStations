@@ -18,6 +18,7 @@ local ACCOUNT_DEFAULTS = {
 		mapPins = true, -- master switch for station pins on the world map and minimap
 		minimapPins = true,
 		showAllOnMap = true, -- false: only watched types get map pins
+		showTier1 = false, -- also show tier 1 camp buffs (Mana Well, Camp Tent...)
 		minimapButton = true, -- the minimap button that opens the Station Board
 	},
 	watch = {}, -- [stationId] = true
@@ -129,6 +130,11 @@ function ns.PlayerZonePosition()
 		end
 	end
 	return x, y, zone
+end
+
+-- Lowest object tier to show: 1 when tier 1 camp buffs are turned on, else 2.
+function ns.MinTier()
+	return (ns.db and ns.db.settings.showTier1) and 1 or 2
 end
 
 -- Debug log line. A no-op unless Debug.lua (debug builds only) replaces it.

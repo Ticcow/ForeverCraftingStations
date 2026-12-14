@@ -277,7 +277,7 @@ local function visibleStations()
 		first[1] = { entry = mine, isMine = true }
 	end
 	if ns.stations and ns.stations.Query then
-		for _, entry in ipairs(ns.stations:Query({})) do
+		for _, entry in ipairs(ns.stations:Query({ minTier = ns.MinTier() })) do
 			local isSelf = mine and ns.Util.SameName(entry.owner, mine.owner)
 			if not isSelf and isPlaceable(entry) then
 				if pinsOn and watch[entry.id] then

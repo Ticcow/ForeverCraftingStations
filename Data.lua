@@ -1,4 +1,5 @@
--- Data: static definitions of the tier 2 and tier 3 camp objects FCS tracks.
+-- Data: static definitions of the camp objects FCS tracks. Tier 2 and 3 are the
+-- crafting stations; tier 1 buff objects are shared too but only shown on request.
 -- Pure module: no WoW API is used here.
 local _, ns = ...
 
@@ -25,10 +26,24 @@ Data.PROFESSIONS = {
 }
 
 -- One row per object: id, name, profession, tier, skill, kind, itemID, icon.
--- kind: "station" gates recipes, "utility" helps otherwise, "unknown" not yet researched.
+-- kind: "station" gates recipes, "utility" helps otherwise, "buff" is a tier 1 camp buff,
+-- "unknown" not yet researched.
 -- Item IDs and icons come from the warcraft.wiki.gg camping pages (patch 1.60.1).
 -- Placement spell IDs are learned at runtime via Data.AddSpellID.
 local ROWS = {
+	-- Tier 1 camp buffs (skill 20, taught by trainers).
+	{ "mana_well", "Mana Well", "Alchemy", 1, 20, "buff", 279956, "spell_arcane_manatap" },
+	{ "sharpening_wheel", "Sharpening Wheel", "Blacksmithing", 1, 20, "buff", 279944, "inv_stone_grindingstone_01" },
+	{ "enchanted_lute", "Enchanted Lute", "Enchanting", 1, 20, "buff", 279976, "inv_10_enchanting2_magicswirl_bronze" },
+	{ "reagent_bot", "Reagent Bot", "Engineering", 1, 20, "utility", 279950, "inv_misc_enggizmos_13" },
+	{ "camp_tent", "Camp Tent", "Leatherworking", 1, 20, "buff", 279978, "inv_misc_leatherscrap_01" },
+	{ "faction_banner", "Faction Banner", "Tailoring", 1, 20, "buff", 279973, "inv_banner_03" },
+	{ "lodestone", "Lodestone", "Mining", 1, 20, "buff", 279960, "inv_misc_rune_06" },
+	{ "incense_candle", "Incense Candle", "Herbalism", 1, 20, "buff", 279962, "inv_misc_candle_02" },
+	{ "camp_chair", "Camp Chair", "Skinning", 1, 20, "buff", 279979, "inv_crate_01" },
+	{ "first_aid_kit", "First Aid Kit", "First Aid", 1, 20, "buff", nil, "inv_misc_bandage_11" }, -- item ID unknown
+	{ "fish_bowl", "Fish Bowl", "Fishing", 1, 20, "buff", 279967, "inv_magicalfishpet" },
+	-- Tier 2 and 3 crafting objects.
 	{ "fermenter", "Fermenter", "Alchemy", 2, 140, "station", 279970, "inv_alchemy_90_cauldron" },
 	{
 		"alchemy_laboratory",
@@ -152,7 +167,7 @@ for i, row in ipairs(ROWS) do
 	if def.itemID then
 		byItem[def.itemID] = def
 	end
-	-- ROWS lists tier 2 before tier 3, so each profession list is in tier order.
+	-- ROWS lists the tiers in order, so each profession list is in tier order.
 	byProfession[def.profession] = byProfession[def.profession] or {}
 	table.insert(byProfession[def.profession], def)
 end
@@ -186,10 +201,13 @@ function Data.AddSpellID(id, spellID)
 end
 
 -- Defs of one profession in tier order, as a new array (empty for an unknown profession).
-function Data.ForProfession(profession)
+-- minTier (optional) leaves out lower tiers.
+function Data.ForProfession(profession, minTier)
 	local list = {}
-	for i, def in ipairs(byProfession[profession] or {}) do
-		list[i] = def
+	for _, def in ipairs(byProfession[profession] or {}) do
+		if def.tier >= (minTier or 1) then
+			list[#list + 1] = def
+		end
 	end
 	return list
 end

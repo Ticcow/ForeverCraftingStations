@@ -95,6 +95,7 @@ local function collect()
 			query[key] = value
 		end
 		query.mapID = ns.PlayerZoneMapID()
+		query.minTier = ns.MinTier()
 		for _, entry in ipairs(ns.stations:Query(query)) do
 			-- Skip our own echo and anything that expired since the last prune.
 			if entry.expiresAt > now and not (own and ns.Util.SameName(entry.owner, own.owner)) then
@@ -237,7 +238,9 @@ end
 
 local function setAllWatched(watched)
 	for _, def in ipairs(ns.Data.STATIONS) do
-		ns.db.watch[def.id] = watched or nil
+		if def.tier >= 2 then
+			ns.db.watch[def.id] = watched or nil
+		end
 	end
 	ns:Fire("FCS_WATCH_CHANGED")
 end
@@ -275,7 +278,7 @@ local function createPicker()
 		local label = picker:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 		label:SetPoint("TOPLEFT", x, y)
 		label:SetText(profession)
-		for k, def in ipairs(ns.Data.ForProfession(profession)) do
+		for k, def in ipairs(ns.Data.ForProfession(profession, 2)) do
 			local check = CreateFrame("CheckButton", nil, picker, "UICheckButtonTemplate")
 			check:SetSize(22, 22)
 			check:SetPoint("TOPLEFT", x - 2, y - 12 - (k - 1) * 20)
