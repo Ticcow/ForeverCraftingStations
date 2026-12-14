@@ -10,7 +10,7 @@ The changelog is generated from commit messages, so PR titles use Conventional C
    Add a 400x400 logo, the summary and the description from `docs/curseforge-description.md`, and the GitHub repo as the source link.
 2. Leave "Package all commits" off. Uploads come only from tagged releases.
 3. Copy the project ID into `ForeverCraftingStations.toc` as `## X-Curse-Project-ID: <id>` (in a PR).
-4. Create an API token at https://authors.curseforge.com/account/api-tokens.
+4. Create an API token at https://authors.curseforge.com/#/settings/api-tokens (signed in, open your avatar menu, then API Tokens).
    Save it in the GitHub repo under Settings > Secrets and variables > Actions as `CF_API_TOKEN`.
 
 The release workflow fails with a clear error if the token or the project ID is missing.
