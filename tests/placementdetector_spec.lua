@@ -1,0 +1,120 @@
+local helpers = require("helpers")
+
+describe("PlacementDetector", function()
+	local ns, clock, detector, fired
+
+	before_each(function()
+		ns = helpers.loadAll({ "Util.lua", "Data.lua", "PlacementDetector.lua" })
+		clock = helpers.clock()
+		fired = {}
+		detector = ns.PlacementDetector.New({
+			now = clock.now,
+			onPlacement = function(id, spellID)
+				table.insert(fired, { id = id, spellID = spellID })
+			end,
+		})
+		detector:SetCounts({ tanning_rack = 2, spinning_wheel = 1 })
+	end)
+
+	it("fires when the cast comes before the count drop", function()
+		detector:OnCast(5001, "Tanning Rack")
+		clock.advance(0.5)
+		detector:OnCounts({ tanning_rack = 1, spinning_wheel = 1 })
+		assert.are.same({ { id = "tanning_rack", spellID = 5001 } }, fired)
+	end)
+
+	it("fires when the count drop comes before the cast", function()
+		detector:OnCounts({ tanning_rack = 1, spinning_wheel = 1 })
+		clock.advance(0.5)
+		detector:OnCast(5001, "Tanning Rack")
+		assert.are.same({ { id = "tanning_rack", spellID = 5001 } }, fired)
+	end)
+
+	it("treats missing ids as a count of zero", function()
+		detector:OnCast(5002, "Spinning Wheel")
+		detector:OnCounts({ tanning_rack = 2 })
+		assert.are.same({ { id = "spinning_wheel", spellID = 5002 } }, fired)
+	end)
+
+	it("does not fire for a cast without a count drop", function()
+		detector:OnCast(5001, "Tanning Rack")
+		clock.advance(5)
+		detector:OnCounts({ tanning_rack = 2, spinning_wheel = 1 })
+		assert.are.same({}, fired)
+	end)
+
+	it("does not fire for a count drop without a cast", function()
+		detector:OnCounts({ tanning_rack = 1, spinning_wheel = 1 })
+		detector:OnCast(9999, "Fireball")
+		assert.are.same({}, fired)
+	end)
+
+	it("does not fire when crafting raises the count", function()
+		detector:OnCast(6001, "Tanning Rack")
+		detector:OnCounts({ tanning_rack = 3, spinning_wheel = 1 })
+		assert.are.same({}, fired)
+		assert.is_nil(ns.Data.BySpell(6001))
+	end)
+
+	it("does not fire when the second event is outside the window", function()
+		detector:OnCast(5001, "Tanning Rack")
+		clock.advance(3)
+		detector:OnCounts({ tanning_rack = 1, spinning_wheel = 1 })
+		assert.are.same({}, fired)
+
+		detector:OnCounts({ tanning_rack = 0, spinning_wheel = 1 })
+		clock.advance(3)
+		detector:OnCast(5001, "Tanning Rack")
+		assert.are.same({}, fired)
+	end)
+
+	it("fires exactly at the window boundary but not after it", function()
+		detector:OnCast(5001, "Tanning Rack")
+		clock.advance(2)
+		detector:OnCounts({ tanning_rack = 1, spinning_wheel = 1 })
+		assert.are.equal(1, #fired)
+
+		detector:OnCast(5001, "Tanning Rack")
+		clock.advance(2.01)
+		detector:OnCounts({ tanning_rack = 0, spinning_wheel = 1 })
+		assert.are.equal(1, #fired)
+	end)
+
+	it("learns the placement spell so a nameless cast resolves later", function()
+		assert.is_nil(ns.Data.BySpell(5001))
+		detector:OnCast(5001, "Tanning Rack")
+		detector:OnCounts({ tanning_rack = 1, spinning_wheel = 1 })
+		assert.are.equal("tanning_rack", ns.Data.BySpell(5001).id)
+
+		clock.advance(10)
+		detector:OnCounts({ tanning_rack = 0, spinning_wheel = 1 })
+		detector:OnCast(5001, nil)
+		assert.are.equal(2, #fired)
+		assert.are.same({ id = "tanning_rack", spellID = 5001 }, fired[2])
+	end)
+
+	it("keeps different stations independent", function()
+		detector:OnCast(5001, "Tanning Rack")
+		detector:OnCounts({ tanning_rack = 2, spinning_wheel = 0 })
+		assert.are.same({}, fired)
+
+		detector:OnCast(5002, "Spinning Wheel")
+		assert.are.same({ { id = "spinning_wheel", spellID = 5002 } }, fired)
+		detector:OnCounts({ tanning_rack = 1, spinning_wheel = 0 })
+		assert.are.same({ id = "tanning_rack", spellID = 5001 }, fired[2])
+	end)
+
+	it("fires once per matched cast and drop", function()
+		detector:OnCast(5001, "Tanning Rack")
+		detector:OnCounts({ tanning_rack = 1, spinning_wheel = 1 })
+		detector:OnCast(5001, "Tanning Rack")
+		detector:OnCounts({ tanning_rack = 1, spinning_wheel = 1 })
+		assert.are.equal(1, #fired)
+	end)
+
+	it("sets a baseline without firing", function()
+		detector:OnCast(5001, "Tanning Rack")
+		detector:SetCounts({ tanning_rack = 0 })
+		assert.are.same({}, fired)
+	end)
+end)
