@@ -12,6 +12,7 @@ They can ask to join your group to use it, and you can invite them automatically
 - **Watch list:** pick the station types you care about. You get a quiet alert when one appears in your zone. By default it watches the stations your professions use.
 - **Invites:** asking sends a request to the owner. Their addon invites you (automatically by default), and yours accepts that invite only. Joining the owner's group moves you to their layer.
   When the owner's party is full, it becomes a raid so more players can join, and turns back into a party when 5 or fewer remain.
+- **Thanks and tips:** after using a station you can thank the owner, and optionally tip them through the trade window (you still click Trade yourself). Owners' thanks counts show on the Board and map.
 
 ## Commands
 

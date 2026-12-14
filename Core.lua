@@ -23,6 +23,7 @@ local ACCOUNT_DEFAULTS = {
 	blocked = {}, -- [normalized name] = true
 	board = {}, -- saved window position
 	shareNoticeShown = false,
+	tipCopper = 1000, -- last tip amount, offered again next time (10 silver)
 }
 
 -- Default values for the Settings panel's "Defaults" button.

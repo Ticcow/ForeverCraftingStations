@@ -13,6 +13,7 @@ globals = {
 	"SLASH_FOREVERCRAFTINGSTATIONS1",
 	"SLASH_FOREVERCRAFTINGSTATIONS2",
 	"SlashCmdList",
+	"StaticPopupDialogs",
 }
 
 read_globals = {
@@ -64,6 +65,16 @@ read_globals = {
 	"LeaveParty",
 	"LibStub",
 	"MenuUtil",
+	"CANCEL",
+	"CheckInteractDistance",
+	"GetCoinTextureString",
+	"GetMoney",
+	"InitiateTrade",
+	"MoneyInputFrame_GetCopper",
+	"MoneyInputFrame_SetCopper",
+	"SetTradeMoney",
+	"StaticPopup_Show",
+	"UnitExists",
 	"CreateFramePool",
 	"CreateFromMixins",
 	"CreateUnsecuredRegionPoolInstance",

@@ -35,4 +35,5 @@ Toast.lua
 Board.lua
 Invite.lua
 Thanks.lua
+Tip.lua
 Settings.lua

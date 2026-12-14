@@ -112,6 +112,13 @@ local function prompt(entry)
 					Thanks:Send(entry)
 				end,
 			},
+			{
+				text = "Thanks + tip",
+				onClick = function()
+					Thanks:Send(entry)
+					ns.Tip:Offer(entry)
+				end,
+			},
 		},
 		timeout = PROMPT_TIMEOUT,
 	})
