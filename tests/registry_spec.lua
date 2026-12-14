@@ -9,7 +9,7 @@ describe("Registry", function()
 	end
 
 	before_each(function()
-		local ns = helpers.loadAll({ "Util.lua", "Registry.lua" })
+		local ns = helpers.loadAll({ "Util.lua", "Data.lua", "Registry.lua" })
 		Registry = ns.Registry
 		clock = helpers.clock(1000)
 		blocked = {}
@@ -151,6 +151,120 @@ describe("Registry", function()
 			assert.is_nil(blocked["aria"])
 			assert.is_false(reg:IsBlocked("Aria"))
 			assert.is_true(reg:Upsert("Aria", announce("loom", 900)))
+		end)
+	end)
+
+	describe("Query", function()
+		-- Owners of the entries returned by a query, in order.
+		local function owners(filter)
+			local list = {}
+			for i, entry in ipairs(reg:Query(filter)) do
+				list[i] = entry.owner
+			end
+			return list
+		end
+
+		before_each(function()
+			reg:Upsert("Aria", announce("loom", 300, "Goldshire"))
+			reg:Upsert("Bob", announce("anvil", 900, "Lakeshire"))
+			reg:Upsert("Cid", announce("repair_bot", 600))
+		end)
+
+		it("returns every live entry sorted by most time left", function()
+			assert.are.same({ "Bob", "Cid", "Aria" }, owners())
+			assert.are.same({ "Bob", "Cid", "Aria" }, owners({ text = "   " }))
+		end)
+
+		it("excludes entries expiring at or before now", function()
+			clock.advance(300)
+			assert.are.same({ "Bob", "Cid" }, owners({}))
+		end)
+
+		it("filters by a set of station ids", function()
+			assert.are.same({ "Bob", "Aria" }, owners({ ids = { loom = true, anvil = true } }))
+			assert.are.same({}, owners({ ids = {} }))
+		end)
+
+		it("filters by kind", function()
+			assert.are.same({ "Bob", "Aria" }, owners({ kind = "station" }))
+		end)
+
+		it("matches text case-insensitively against name, profession, subzone and owner", function()
+			assert.are.same({ "Aria" }, owners({ text = "LOOM" }))
+			assert.are.same({ "Bob" }, owners({ text = "blacksmith" }))
+			assert.are.same({ "Aria" }, owners({ text = "goldSHIRE" }))
+			assert.are.same({ "Cid" }, owners({ text = " cid " }))
+			assert.are.same({ "Bob", "Aria" }, owners({ text = "shire" }))
+			assert.are.same({}, owners({ text = "%a" }))
+		end)
+
+		it("combines filters", function()
+			assert.are.same({ "Aria" }, owners({ text = "shire", ids = { loom = true, repair_bot = true } }))
+			assert.are.same({}, owners({ text = "cid", kind = "station" }))
+		end)
+
+		it("sorts entries on the given map first, then by time left, then by owner", function()
+			local here = announce("loom", 100)
+			here.mapID = 1453
+			reg:Upsert("Dee", here)
+			reg:Upsert("Eve", announce("loom", 900))
+			assert.are.same({ "Dee", "Bob", "Eve", "Cid", "Aria" }, owners({ mapID = 1453 }))
+			assert.are.same({ "Bob", "Eve", "Cid", "Aria", "Dee" }, owners({}))
+		end)
+	end)
+
+	describe("Serialize and Load", function()
+		it("round trips live entries into a new registry", function()
+			reg:Upsert("Aria", announce("loom", 900, "Goldshire"))
+			reg:Upsert("Bob", announce("anvil", 100))
+			clock.advance(100)
+			local saved = reg:Serialize()
+			assert.are.same({
+				{
+					owner = "Aria",
+					id = "loom",
+					mapID = 1429,
+					x = 0.5,
+					y = 0.25,
+					expiresAt = 1900,
+					subzone = "Goldshire",
+				},
+			}, saved)
+
+			local loaded = 0
+			local copy = Registry.New({
+				now = clock.now,
+				onChange = function()
+					loaded = loaded + 1
+				end,
+			})
+			copy:Load(saved)
+			assert.are.equal(1, copy:Count())
+			assert.are.equal("aria", copy:Get("Aria").ownerKey)
+			assert.are.same(saved, copy:Serialize())
+			assert.are.equal(1, loaded)
+		end)
+
+		it("ignores garbage, blocked and expired items and fires onChange once", function()
+			blocked["bob"] = true
+			local expired = announce("loom", 0)
+			expired.owner = "Cid"
+			local list = { "junk", 42, false, { owner = "Dee" }, expired }
+			for _, owner in ipairs({ "Aria", "Bob", "Eve" }) do
+				local item = announce("loom", 900)
+				item.owner = owner
+				list[#list + 1] = item
+			end
+			reg:Load(list)
+			assert.are.equal(2, reg:Count())
+			assert.truthy(reg:Get("Aria") and reg:Get("Eve"))
+			assert.are.equal(1, changes)
+		end)
+
+		it("does not fire onChange when nothing is stored", function()
+			reg:Load({ "junk" })
+			reg:Load(nil)
+			assert.are.equal(0, changes)
 		end)
 	end)
 end)

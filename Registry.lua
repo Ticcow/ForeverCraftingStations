@@ -3,6 +3,7 @@
 local _, ns = ...
 
 local Util = ns.Util
+local Data = ns.Data
 
 local Registry = {}
 ns.Registry = Registry
@@ -12,6 +13,10 @@ local DEFAULT_CAP = 300
 -- Message fields copied into an entry. A re-announce that matches on all of
 -- them (and the owner's display name) changes nothing.
 local FIELDS = { "id", "mapID", "x", "y", "expiresAt", "subzone" }
+
+-- Fields written to saved variables by Serialize. ownerKey and updatedAt are
+-- rebuilt by Upsert on Load.
+local SAVED_FIELDS = { "owner", "id", "mapID", "x", "y", "expiresAt", "subzone" }
 
 local Store = {}
 Store.__index = Store
@@ -161,4 +166,108 @@ end
 
 function Store:IsBlocked(owner)
 	return self.blocked[Util.NameKey(owner)] == true
+end
+
+-- True if the lowercased needle is a plain substring of any of the given
+-- values (non-strings are skipped).
+local function containsText(needle, ...)
+	for i = 1, select("#", ...) do
+		local value = select(i, ...)
+		if type(value) == "string" and value:lower():find(needle, 1, true) then
+			return true
+		end
+	end
+	return false
+end
+
+local function matches(entry, filter, needle)
+	if filter.ids and not filter.ids[entry.id] then
+		return false
+	end
+	local def = Data.Get(entry.id)
+	if filter.kind == "station" and not Data.IsStation(def) then
+		return false
+	end
+	if needle then
+		local name, profession
+		if def then
+			name, profession = def.name, def.profession
+		end
+		return containsText(needle, name, profession, entry.subzone, entry.owner)
+	end
+	return true
+end
+
+-- Live entries matching filter = { text, ids, kind, mapID } (all optional), as
+-- a new array. ids is a set keyed by station id; kind "station" keeps only
+-- recipe-gating stations; text is a case-insensitive plain substring of the
+-- station name, profession, subzone or owner (blank text matches all). Sorted
+-- with entries on filter.mapID first, then most time left, then by owner.
+-- Treat entries as read-only.
+function Store:Query(filter)
+	filter = filter or {}
+	local needle = Util.Trim(filter.text):lower()
+	if needle == "" then
+		needle = nil
+	end
+	local now = self.now()
+	local list = {}
+	for _, entry in pairs(self.entries) do
+		if entry.expiresAt > now and matches(entry, filter, needle) then
+			list[#list + 1] = entry
+		end
+	end
+	local mapID = filter.mapID
+	table.sort(list, function(a, b)
+		if mapID ~= nil then
+			local aHere, bHere = a.mapID == mapID, b.mapID == mapID
+			if aHere ~= bHere then
+				return aHere
+			end
+		end
+		if a.expiresAt ~= b.expiresAt then
+			return a.expiresAt > b.expiresAt
+		end
+		return a.ownerKey < b.ownerKey
+	end)
+	return list
+end
+
+-- Plain copies of the live entries for saved variables, in no particular order.
+function Store:Serialize()
+	local now = self.now()
+	local list = {}
+	for _, entry in pairs(self.entries) do
+		if entry.expiresAt > now then
+			local item = {}
+			for _, field in ipairs(SAVED_FIELDS) do
+				item[field] = entry[field]
+			end
+			list[#list + 1] = item
+		end
+	end
+	return list
+end
+
+-- Restore entries saved by Serialize. Each item goes through Upsert, so
+-- blocked, expired and malformed items are dropped. onChange fires at most
+-- once, after the whole list is loaded.
+function Store:Load(list)
+	if type(list) ~= "table" then
+		return
+	end
+	local onChange = self.onChange
+	local changed = false
+	self.onChange = function()
+		changed = true
+	end
+	for _, item in ipairs(list) do
+		if type(item) == "table" then
+			self:Upsert(item.owner, item)
+		end
+	end
+	self.onChange = onChange
+	if changed then
+		onChange()
+	end
 end
