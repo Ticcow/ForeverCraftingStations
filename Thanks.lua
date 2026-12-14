@@ -8,6 +8,10 @@ local Util = ns.Util
 local Thanks = {}
 ns.Thanks = Thanks
 
+-- Thanks and tips are paused for now: no prompts, no counting, no counts shown.
+-- Flip to true to bring them back (Tip.lua is only reached from the thanks toast).
+Thanks.ENABLED = false
+
 local THANKS_WINDOW = 2 * 60 * 60 -- seconds after an invite in which a thanks still counts
 
 -- Owner side -------------------------------------------------------------------
@@ -15,12 +19,15 @@ local THANKS_WINDOW = 2 * 60 * 60 -- seconds after an invite in which a thanks s
 local invited = {} -- [name key] = { stationId, at } for players we invited this session
 
 ns:RegisterEvent("FCS_INVITED", function(name, stationId)
+	if not Thanks.ENABLED then
+		return
+	end
 	invited[Util.NameKey(name)] = { stationId = stationId, at = GetServerTime() }
 end)
 
 -- Count a thanks only from a player we invited to that station, once per invite.
 ns:RegisterEvent("FCS_MESSAGE", function(sender, msg, distribution)
-	if msg.type ~= "T" or distribution ~= "WHISPER" then
+	if not Thanks.ENABLED or msg.type ~= "T" or distribution ~= "WHISPER" then
 		return
 	end
 	local key = Util.NameKey(sender)
@@ -49,7 +56,7 @@ end
 -- "Thanked N times" for tooltips, or nil when an owner has no thanks yet.
 function Thanks.Label(count)
 	count = tonumber(count) or 0
-	if count < 1 then
+	if not Thanks.ENABLED or count < 1 then
 		return nil
 	end
 	return count == 1 and "Thanked once" or ("Thanked %d times"):format(count)
@@ -125,7 +132,7 @@ local function prompt(entry)
 end
 
 ns:RegisterEvent("FCS_INVITE_STATE", function(state, entry)
-	if state == "joined" and entry then
+	if Thanks.ENABLED and state == "joined" and entry then
 		joined, joinedAt = entry, GetTime()
 	end
 end)

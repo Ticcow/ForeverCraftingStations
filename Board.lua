@@ -132,7 +132,8 @@ local function fillRow(row, entry)
 	row.icon:SetTexture(stationIcon(def))
 	local name = def and def.name or entry.id
 	row.name:SetText(entry.mine and (name .. " (yours)") or name)
-	local thanks = (entry.thanks or 0) > 0 and (" |cffffd100(thanked %dx)|r"):format(entry.thanks) or ""
+	local showThanks = ns.Thanks and ns.Thanks.ENABLED and (entry.thanks or 0) > 0
+	local thanks = showThanks and (" |cffffd100(thanked %dx)|r"):format(entry.thanks) or ""
 	row.info:SetText(entry.owner .. thanks .. " - " .. zoneText(entry))
 	setTimeLeft(row, entry)
 	row:Show()
