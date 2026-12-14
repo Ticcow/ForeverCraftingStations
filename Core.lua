@@ -24,6 +24,9 @@ local ACCOUNT_DEFAULTS = {
 	shareNoticeShown = false,
 }
 
+-- Default values for the Settings panel's "Defaults" button.
+ns.DEFAULT_SETTINGS = ACCOUNT_DEFAULTS.settings
+
 local CHAR_DEFAULTS = {
 	schema = SCHEMA,
 	myStation = nil, -- { id, mapID, x, y, expiresAt, subzone }

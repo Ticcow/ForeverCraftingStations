@@ -98,5 +98,5 @@ These shared objects and messages connect the WoW-facing modules.
 - `ns.db.watch` is the watch list (`[stationId] = true`). Whoever changes it fires `FCS_WATCH_CHANGED`.
 - `ns.MapPins.SetWaypoint(entry)` sets and super-tracks a waypoint to a registry entry (used by pins and the board).
 - `ns.Invite:Request(entry)` asks the entry's owner for an invite. `Invite.lua` fires `FCS_INVITE_STATE(state, entry)` so the board can show progress.
-- `ns.Toast:Show{ title, text, icon, buttons = { { text, onClick } }, timeout, sound }` shows the shared toast.
+- `ns.Toast:Show{ title, text, icon, buttons = { { text, onClick } }, timeout, sound, onUnanswered }` shows the shared toast. `onUnanswered` runs when it times out or is closed without a button click.
 - `FCS_TOGGLE_BOARD` opens or closes the Station Board.

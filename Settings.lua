@@ -59,7 +59,7 @@ end
 -- the proxy fallback reads and writes it through closures. Returns the setting object or nil.
 local function registerSetting(option, varType)
 	local variable = "FCS_" .. option.key
-	local default = ns.db.settings[option.key]
+	local default = ns.DEFAULT_SETTINGS[option.key]
 	local ok, setting = pcall(
 		Settings.RegisterAddOnSetting,
 		category,

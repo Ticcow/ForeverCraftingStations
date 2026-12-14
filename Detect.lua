@@ -109,17 +109,24 @@ local function announcement(station)
 end
 
 -- Turn sharing on or off, announcing or withdrawing a live station to match.
+-- Settings.lua fires FCS_SETTINGS_CHANGED for the panel, /fcs set and this helper alike.
 local function setShare(on)
-	if ns.db.settings.share == on then
-		return
-	end
-	ns.db.settings.share = on
-	ns:Fire("FCS_SETTINGS_CHANGED", "share")
-	local station = ns.charDB.myStation
-	if station then
-		ns.Comm:Broadcast(on and announcement(station) or { type = "X", id = station.id })
+	if ns.Settings then
+		ns.Settings:Set("share", on)
+	elseif ns.db.settings.share ~= on then
+		ns.db.settings.share = on
+		ns:Fire("FCS_SETTINGS_CHANGED", "share")
 	end
 end
+
+-- However sharing changes, announce or withdraw a live station to match.
+ns:RegisterEvent("FCS_SETTINGS_CHANGED", function(key)
+	local station = ns.charDB and ns.charDB.myStation
+	if key ~= "share" or not station or (station.expiresAt or 0) <= GetServerTime() then
+		return
+	end
+	ns.Comm:Broadcast(ns.db.settings.share and announcement(station) or { type = "X", id = station.id })
+end)
 
 -- First share ever: explain what sharing does and offer to turn it off.
 local function showShareNotice()

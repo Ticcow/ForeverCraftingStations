@@ -76,7 +76,7 @@ local function buildFrame()
 			if onClick then
 				xpcall(onClick, geterrorhandler())
 			end
-			Toast:Dismiss()
+			Toast:Dismiss(true)
 		end)
 		f.buttons[i] = button
 	end
@@ -144,7 +144,13 @@ function Toast:Show(spec)
 end
 
 -- Hide the visible toast and show the next queued one.
-function Toast:Dismiss()
+-- Hide the current toast and show the next. answered is true when one of its
+-- buttons was clicked; otherwise (timeout, close button) spec.onUnanswered runs.
+function Toast:Dismiss(answered)
+	local spec = current
+	if spec and not answered and spec.onUnanswered then
+		xpcall(spec.onUnanswered, geterrorhandler())
+	end
 	if timer then
 		timer:Cancel()
 		timer = nil
@@ -238,8 +244,12 @@ local function scan(notify)
 	seen = live
 end
 
+-- False until FCS_READY finishes, so stations restored from the cache (which
+-- fire FCS_STATIONS_CHANGED during FCS_READY) never alert.
+local ready = false
+
 ns:RegisterEvent("FCS_STATIONS_CHANGED", function()
-	scan(true)
+	scan(ready)
 end)
 
 -- Default watch list ---------------------------------------------------------
@@ -299,4 +309,5 @@ ns:RegisterEvent("FCS_READY", function()
 	end
 	-- Entries restored from the cache were placed before this session; do not alert for them.
 	scan(false)
+	ready = true
 end)

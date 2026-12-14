@@ -184,7 +184,15 @@ ns:RegisterEvent("PARTY_INVITE_REQUEST", function(name, ...)
 	if not ns.db.settings.autoAccept or not requester:Pending() then
 		return
 	end
-	local inviterGuid = select(7, ...)
+	-- The GUID's position differs between client versions; find it by shape.
+	local inviterGuid
+	for i = 1, select("#", ...) do
+		local value = select(i, ...)
+		if type(value) == "string" and not isSecret(value) and value:find("^Player%-") then
+			inviterGuid = value
+			break
+		end
+	end
 	local entry = requestedEntry
 	local accept = type(name) == "string" and not isSecret(name) and requester:ShouldAccept(name)
 	if not accept then
@@ -243,7 +251,7 @@ end
 -- The id of the player's own station while it is live, or nil.
 local function liveStationId()
 	local mine = ns.charDB and ns.charDB.myStation
-	if mine and (mine.expiresAt or 0) > GetServerTime() then
+	if mine and ns.db.settings.share and (mine.expiresAt or 0) > GetServerTime() then
 		return mine.id
 	end
 	return nil
@@ -301,6 +309,10 @@ local function showRequestToast(name, stationId)
 			},
 		},
 		timeout = TOAST_TIMEOUT,
+		-- Timed out or closed: tell the requester instead of leaving them waiting.
+		onUnanswered = function()
+			ns.Comm:Whisper(name, { type = "S", code = "declined" })
+		end,
 		sound = ns.db.settings.alertSound and SOUNDKIT and SOUNDKIT.READY_CHECK or nil,
 	})
 end
