@@ -12,6 +12,8 @@ $files = [ordered]@{
     "CallbackHandler-1.0\CallbackHandler-1.0.lua" = "https://repos.wowace.com/wow/callbackhandler/trunk/CallbackHandler-1.0/CallbackHandler-1.0.lua"
     "HereBeDragons\HereBeDragons-2.0.lua"        = "$hbd/HereBeDragons-2.0.lua"
     "HereBeDragons\HereBeDragons-Pins-2.0.lua"   = "$hbd/HereBeDragons-Pins-2.0.lua"
+    "LibDataBroker-1.1\LibDataBroker-1.1.lua"   = "https://raw.githubusercontent.com/tekkub/libdatabroker-1-1/master/LibDataBroker-1.1.lua"
+    "LibDBIcon-1.0\LibDBIcon-1.0.lua"           = "https://repos.wowace.com/wow/libdbicon-1-0/trunk/LibDBIcon-1.0/LibDBIcon-1.0.lua"
 }
 foreach ($rel in $files.Keys) {
     $dest = Join-Path $libs $rel

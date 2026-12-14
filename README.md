@@ -8,7 +8,7 @@ They can ask to join your group to use it, and you can invite them automatically
 
 - **Automatic sharing:** placing a station shares it with your faction, with its zone and about how long it has left.
 - **Map pins:** stations show on the world map and minimap. Click a pin to ask for an invite, or shift-click to set a waypoint.
-- **Station Board** (`/fcs`): search by station, zone or player, filter to the types you watch, and join or set a waypoint from the list.
+- **Station Board** (minimap button, or `/fcs`): search by station, zone or player, filter to the types you watch, and join or set a waypoint from the list.
 - **Watch list:** pick the station types you care about. You get a quiet alert when one appears in your zone. By default it watches the stations your professions use.
 - **Invites:** asking sends a request to the owner. Their addon invites you (automatically by default), and yours accepts that invite only. Joining the owner's group moves you to their layer.
   When the owner's party is full, it becomes a raid so more players can join, and turns back into a party when 5 or fewer remain.
@@ -19,7 +19,7 @@ They can ask to join your group to use it, and you can invite them automatically
 | Command | What it does |
 |---|---|
 | `/fcs` | Open the Station Board |
-| `/fcs settings` | Open the settings |
+| `/fcs settings` | Open the settings (or right-click the minimap button) |
 | `/fcs share on\|off` | Share the stations you place |
 | `/fcs report <station>` | Share a station the addon did not detect |
 | `/fcs remove` | Stop sharing your current station |

@@ -30,6 +30,11 @@ local OPTIONS = {
 		tooltip = "Show a toast when a station type you watch is placed in your zone.",
 	},
 	{ key = "alertSound", name = "Play a sound with alerts", tooltip = "Play a short sound when an alert appears." },
+	{
+		key = "minimapButton",
+		name = "Show the minimap button",
+		tooltip = "A button on the minimap edge: left-click opens the Station Board, right-click the settings.",
+	},
 	{ key = "minimapPins", name = "Show stations on the minimap", tooltip = "Draw station pins on the minimap." },
 	{
 		key = "showAllOnMap",
@@ -150,12 +155,17 @@ end
 
 -- Slash commands ---------------------------------------------------------
 
-ns:RegisterSlash("settings", "open the settings", function()
+-- Open this addon's page in the game's Settings window.
+function Options:Open()
 	if category and Settings.OpenToCategory and category.GetID then
 		Settings.OpenToCategory(category:GetID())
 	else
 		printOptions()
 	end
+end
+
+ns:RegisterSlash("settings", "open the settings", function()
+	Options:Open()
 end)
 
 ns:RegisterSlash("set", "<key> on|off - change a setting", function(rest)

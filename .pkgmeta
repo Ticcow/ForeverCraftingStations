@@ -8,6 +8,10 @@ externals:
   Libs/HereBeDragons:
     url: https://github.com/Nevcairiel/HereBeDragons.git
     tag: 2.18-release
+  Libs/LibDataBroker-1.1:
+    url: https://github.com/tekkub/libdatabroker-1-1.git
+  Libs/LibDBIcon-1.0:
+    url: https://repos.wowace.com/wow/libdbicon-1-0/trunk/LibDBIcon-1.0
 
 ignore:
   - .busted

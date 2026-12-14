@@ -15,7 +15,7 @@ When you need one, this addon shows you where the live ones are.
 
 - When you place a tier 2 or tier 3 camp object, it is shared with players on your faction who run the addon.
 - Shared stations appear on your world map and minimap.
-- The Station Board (`/fcs`) lists them, with search and a watch list of the types you care about.
+- The Station Board (click the minimap button, or type `/fcs`) lists them, with search and a watch list of the types you care about.
 - Click **Join** and the owner's addon invites you, and yours accepts the invite. Joining their group moves you to their layer so you can use the station.
 - Owners invite automatically by default. You can switch to a one-click Invite button in the settings.
 - A full party becomes a raid so more than 5 players can share a station, and turns back into a party when 5 or fewer remain.

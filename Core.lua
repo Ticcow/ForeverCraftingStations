@@ -17,12 +17,14 @@ local ACCOUNT_DEFAULTS = {
 		alertSound = true,
 		minimapPins = true,
 		showAllOnMap = false, -- false: only watched types get map pins
+		minimapButton = true, -- the minimap button that opens the Station Board
 	},
 	watch = {}, -- [stationId] = true
 	watchInitialized = false,
 	blocked = {}, -- [normalized name] = true
 	board = {}, -- saved window position
 	shareNoticeShown = false,
+	minimapIcon = {}, -- LibDBIcon position, kept in sync with settings.minimapButton
 	tipCopper = 1000, -- last tip amount, offered again next time (10 silver)
 }
 
