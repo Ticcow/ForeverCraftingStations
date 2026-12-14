@@ -17,12 +17,16 @@ globals = {
 
 read_globals = {
 	-- Lua extensions in the WoW client
+	"date",
 	"strtrim",
 	-- WoW API
 	"C_AddOns",
 	"CreateFrame",
 	"DEFAULT_CHAT_FRAME",
 	"geterrorhandler",
+	"GetTime",
+	"UIParent",
+	"UISpecialFrames",
 }
 
 files["tests/"] = { std = "+busted" }
