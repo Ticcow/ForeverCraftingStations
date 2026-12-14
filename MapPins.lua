@@ -4,14 +4,11 @@ local _, ns = ...
 local MapPins = {}
 ns.MapPins = MapPins
 
-local WORLD_PIN_SIZE = 16
-local WORLD_WAYPOINT_SIZE = 22 -- frames the game's own waypoint marker at the same spot
 local MINIMAP_PIN_SIZE = 20 -- about the size of the player arrow
 -- Pins whose stations lie within this many yards of each other share one pin.
 local CLUSTER_RADIUS = 500
+MapPins.CLUSTER_RADIUS = CLUSTER_RADIUS
 local FALLBACK_ICON = "Interface\\Icons\\Trade_Engineering"
--- HBD_PINS_WORLDMAP_SHOW_PARENT is defined by HereBeDragons-Pins; 1 is its value.
-local SHOW_PARENT = HBD_PINS_WORLDMAP_SHOW_PARENT or 1
 
 -- Classic trade icons, used when a station has no known item ID.
 local PROFESSION_ICONS = {
@@ -32,7 +29,7 @@ local PROFESSION_ICONS = {
 local pins -- HereBeDragons-Pins-2.0, resolved on FCS_READY
 -- World map and minimap pins must be distinct frames, so each has its own pool.
 -- A pool only grows to the largest number of pins shown at once.
-local pools = { world = {}, worldCluster = {}, minimap = {}, minimapCluster = {} }
+local pools = { minimap = {}, minimapCluster = {} }
 -- The station the player last set a waypoint to. Always shown, on both maps, by itself.
 local waypoint
 
@@ -355,30 +352,11 @@ local function drawMinimap(items)
 	return #singles + (waypointItem and 1 or 0), #groups
 end
 
-local function drawWorldMap(items)
-	local waypointItem, singles, groups = layout(items)
-	for i, item in ipairs(singles) do
-		local pin = acquire(pools.world, i, WORLD_PIN_SIZE, item.entry, item.isMine)
-		pins:AddWorldMapIconMap(MapPins, pin, item.entry.mapID, item.entry.x, item.entry.y, SHOW_PARENT)
-	end
-	for i, group in ipairs(groups) do
-		local pin = acquireCluster(pools.worldCluster, i, WORLD_PIN_SIZE, group.items)
-		pins:AddWorldMapIconWorld(MapPins, pin, group.instance, group.x, group.y, SHOW_PARENT)
-	end
-	if waypointItem then
-		local entry = waypointItem.entry
-		local pin = acquire(pools.world, #singles + 1, WORLD_WAYPOINT_SIZE, entry, waypointItem.isMine)
-		pins:AddWorldMapIconMap(MapPins, pin, entry.mapID, entry.x, entry.y, SHOW_PARENT)
-	end
-	return #singles + (waypointItem and 1 or 0), #groups
-end
-
 -- Remove every pin and add the visible ones again.
 function MapPins:Refresh()
 	if not pins or not ns.db then
 		return
 	end
-	pins:RemoveAllWorldMapIcons(MapPins)
 	pins:RemoveAllMinimapIcons(MapPins)
 	for _, pool in pairs(pools) do
 		for _, pin in ipairs(pool) do
@@ -403,9 +381,11 @@ function MapPins:Refresh()
 			onMinimap[#onMinimap + 1] = item
 		end
 	end
-	local worldPins, worldGroups = drawWorldMap(shown)
 	local miniPins, miniGroups = drawMinimap(onMinimap)
-	ns:Log("MapPins: world %d + %d groups, minimap %d + %d groups", worldPins, worldGroups, miniPins, miniGroups)
+	ns:Log("MapPins: %d stations, minimap %d + %d groups", #shown, miniPins, miniGroups)
+	if ns.WorldMapPins then
+		ns.WorldMapPins:Refresh()
+	end
 end
 
 -- Set and super-track a user waypoint at a registry entry, and pin the station on both
@@ -467,3 +447,9 @@ ns:RegisterEvent("FCS_STATIONS_CHANGED", refresh)
 ns:RegisterEvent("FCS_WATCH_CHANGED", refresh)
 ns:RegisterEvent("FCS_MY_STATION_CHANGED", refresh)
 ns:RegisterEvent("USER_WAYPOINT_UPDATED", onUserWaypointUpdated)
+
+-- Shared with WorldMapPins.
+MapPins.AcquireStation = acquire
+MapPins.AcquireCluster = acquireCluster
+MapPins.VisibleStations = visibleStations
+MapPins.IsWaypoint = isWaypoint

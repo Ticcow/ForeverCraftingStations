@@ -30,6 +30,7 @@ Debug.lua
 Comm.lua
 Detect.lua
 MapPins.lua
+WorldMapPins.lua
 Toast.lua
 Board.lua
 Invite.lua
