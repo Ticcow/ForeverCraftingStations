@@ -21,12 +21,22 @@ read_globals = {
 	"strtrim",
 	-- WoW API
 	"C_AddOns",
+	"C_Item",
+	"C_Map",
+	"C_SuperTrack",
 	"CreateFrame",
 	"DEFAULT_CHAT_FRAME",
+	"GameTooltip",
 	"geterrorhandler",
+	"GetServerTime",
 	"GetTime",
+	"HBD_PINS_WORLDMAP_SHOW_PARENT",
+	"IsShiftKeyDown",
+	"LibStub",
+	"UiMapPoint",
 	"UIParent",
 	"UISpecialFrames",
+	"UnitName",
 }
 
 files["tests/"] = { std = "+busted" }
