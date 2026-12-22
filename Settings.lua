@@ -8,7 +8,6 @@ local CATEGORY_NAME = "Forever Crafting Stations"
 
 -- Every option is a boolean in ns.db.settings. The order here is the panel order.
 local OPTIONS = {
-	{ key = "share", name = "Share stations I place", tooltip = "Tell other addon users when you place a station." },
 	{
 		key = "autoInvite",
 		name = "Auto-invite players who ask to use my station",

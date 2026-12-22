@@ -4,12 +4,11 @@ local addonName, ns = ...
 ns.name = addonName
 ns.version = (C_AddOns and C_AddOns.GetAddOnMetadata(addonName, "Version")) or "dev"
 
-local SCHEMA = 2
+local SCHEMA = 3
 
 local ACCOUNT_DEFAULTS = {
 	schema = SCHEMA,
 	settings = {
-		share = true, -- broadcast stations I place
 		autoInvite = true, -- invite players who request my station
 		autoAccept = true, -- accept the invite I asked for
 		raidWhenFull = true, -- turn a full party into a raid so more players can join
@@ -48,6 +47,16 @@ local MIGRATIONS = {}
 MIGRATIONS[2] = function(db)
 	if type(db.settings) == "table" then
 		db.settings.showAllOnMap = true
+	end
+end
+
+-- 3: placed stations are always shared. Anyone who had sharing off sees the notice again.
+MIGRATIONS[3] = function(db)
+	if type(db.settings) == "table" then
+		if db.settings.share == false then
+			db.shareNoticeShown = false
+		end
+		db.settings.share = nil
 	end
 end
 

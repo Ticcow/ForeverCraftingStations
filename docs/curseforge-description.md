@@ -26,6 +26,8 @@ No libraries beyond LibStub, CallbackHandler and HereBeDragons, no constant back
 
 **Privacy**
 
-Only your own faction sees your camp. Nothing is shared from instances. You can stop sharing or block any player at any time.
+Every camp object you place is shared automatically with addon users on your faction, including your character name and its location.
+There is no setting to turn this off, but `/fcs remove` takes down your current station.
+Nothing is shared from instances, and you can block any player at any time.
 
-Commands: `/fcs`, `/fcs settings`, `/fcs share on|off`, `/fcs report <station>`, `/fcs remove`, `/fcs block <name>`.
+Commands: `/fcs`, `/fcs settings`, `/fcs report <station>`, `/fcs remove`, `/fcs block <name>`.
