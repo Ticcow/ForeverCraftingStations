@@ -263,7 +263,7 @@ end
 -- Whisper our live station back to someone who sent "Q", at most once per minute.
 local function answerQuery(sender)
 	local mine = ns.charDB.myStation
-	if not ns.db.settings.share or type(mine) ~= "table" or (mine.expiresAt or 0) <= GetServerTime() then
+	if type(mine) ~= "table" or (mine.expiresAt or 0) <= GetServerTime() then
 		return
 	end
 	local key = Util.NameKey(sender)

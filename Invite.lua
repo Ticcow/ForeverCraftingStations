@@ -254,7 +254,7 @@ end
 -- The id of the player's own station while it is live, or nil.
 local function liveStationId()
 	local mine = ns.charDB and ns.charDB.myStation
-	if mine and ns.db.settings.share and (mine.expiresAt or 0) > GetServerTime() then
+	if mine and (mine.expiresAt or 0) > GetServerTime() then
 		return mine.id
 	end
 	return nil

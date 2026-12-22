@@ -20,13 +20,13 @@ They can ask to join your group to use it, and you can invite them automatically
 |---|---|
 | `/fcs` | Open the Station Board |
 | `/fcs settings` | Open the settings (or right-click the minimap button) |
-| `/fcs share on\|off` | Share the stations you place |
 | `/fcs report <station>` | Share a station the addon did not detect |
-| `/fcs remove` | Stop sharing your current station |
+| `/fcs remove` | Take down your current station so others no longer see it |
 | `/fcs block <name>` / `/fcs unblock <name>` | Hide or show a player's stations |
 
 ## Privacy and limits
 
+- Every tier 1, 2 or 3 camp object you place is shared automatically, with your character name and its location. There is no setting to turn this off, but `/fcs remove` takes down the current one.
 - Only players on your faction with the addon see your station. Nothing is shared from dungeons, raids or battlegrounds.
 - Invites are rate-limited, and you can block anyone.
 - The game allows about one layer change every 5 minutes, so joining a group may take a moment to move you.

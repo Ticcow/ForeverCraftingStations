@@ -78,7 +78,7 @@ function Detect:Clear(silent)
 	end
 	ns.charDB.myStation = nil
 	ns:Fire("FCS_MY_STATION_CHANGED")
-	if ns.db.settings.share and not silent then
+	if not silent then
 		ns.Comm:Broadcast({ type = "X", id = station.id })
 	end
 end
@@ -97,46 +97,18 @@ local function announcement(station)
 	return msg
 end
 
--- Turn sharing on or off, announcing or withdrawing a live station to match.
--- Settings.lua fires FCS_SETTINGS_CHANGED for the panel, /fcs set and this helper alike.
-local function setShare(on)
-	if ns.Settings then
-		ns.Settings:Set("share", on)
-	elseif ns.db.settings.share ~= on then
-		ns.db.settings.share = on
-		ns:Fire("FCS_SETTINGS_CHANGED", "share")
-	end
-end
-
--- However sharing changes, announce or withdraw a live station to match.
-ns:RegisterEvent("FCS_SETTINGS_CHANGED", function(key)
-	local station = ns.charDB and ns.charDB.myStation
-	if key ~= "share" or not station or (station.expiresAt or 0) <= GetServerTime() then
-		return
-	end
-	ns.Comm:Broadcast(ns.db.settings.share and announcement(station) or { type = "X", id = station.id })
-end)
-
--- First share ever: explain what sharing does and offer to turn it off.
+-- First share ever: explain what sharing does and how to withdraw a station.
 local function showShareNotice()
 	ns.db.shareNoticeShown = true
 	ns.Toast:Show({
 		title = "Station shared",
 		text = "Forever Crafting Stations shares the stations you place with players on your faction "
-			.. "so they can find you and ask to join. You can turn this off any time.",
-		buttons = {
-			{ text = "OK" },
-			{
-				text = "Stop sharing",
-				onClick = function()
-					setShare(false)
-				end,
-			},
-		},
+			.. "so they can find you and ask to join. Type /fcs remove to take one down.",
+		buttons = { { text = "OK" } },
 	})
 end
 
--- The player placed (or reported) station `id`: record it and share it if allowed.
+-- The player placed (or reported) station `id`: record it and share it.
 local function onPlacement(id)
 	local def = Data.Get(id)
 	if not def then
@@ -162,10 +134,6 @@ local function onPlacement(id)
 	ns.charDB.myStation = station
 	scheduleExpiry(station.expiresAt)
 	ns:Fire("FCS_MY_STATION_CHANGED")
-	if not ns.db.settings.share then
-		ns:Print(("Placed %s (not shared; /fcs share on to share)."):format(def.name))
-		return
-	end
 	ns.Comm:Broadcast(announcement(station))
 	ns:Print(("Shared your %s with your faction (about %d min)."):format(def.name, math.floor(def.ttl / 60)))
 	if not ns.db.shareNoticeShown then
@@ -246,7 +214,7 @@ ns:RegisterSlash("report", "<station> - share a station you placed that wasn't d
 	onPlacement(def.id)
 end)
 
-ns:RegisterSlash("remove", "stop sharing your current station", function()
+ns:RegisterSlash("remove", "take down your current station so others no longer see it", function()
 	local station = ns.charDB.myStation
 	if not station then
 		ns:Print("You have no station placed.")
@@ -254,12 +222,4 @@ ns:RegisterSlash("remove", "stop sharing your current station", function()
 	end
 	Detect:Clear(false)
 	ns:Print(("Removed your %s."):format(stationName(station.id)))
-end)
-
-ns:RegisterSlash("share", "on|off - share stations you place", function(arg)
-	arg = strtrim(arg or ""):lower()
-	if arg == "on" or arg == "off" then
-		setShare(arg == "on")
-	end
-	ns:Print("Sharing is " .. (ns.db.settings.share and "on." or "off."))
 end)
